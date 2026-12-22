@@ -35,6 +35,7 @@ cat <<MD
 | Windows arm64 | [mpp-$tag-windows-arm64.zip]($base/mpp-$tag-windows-arm64.zip) |
 
 Checksums: [SHA256SUMS]($base/SHA256SUMS) · Linux binaries are static and run on any distribution.
+The macOS file is attached when GitHub's macOS build finishes; until then the install script takes the previous version on a Mac.
 
 **Install in one line**
 

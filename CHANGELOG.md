@@ -5,6 +5,11 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+### Changed
+- Releases no longer wait for GitHub's macOS runner: Linux and Windows are published first and the macOS archive
+  is attached when its build runs (or with `scripts/release-macos.sh` from a Mac). Until then the install script and
+  the download page give Macs the newest release that has a macOS build.
+
 ## [0.1.6] - 2026-12-22
 
 ### Added

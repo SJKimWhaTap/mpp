@@ -2,11 +2,21 @@
 
 A release is one tag. Pushing a `v*` tag makes GitHub Actions (`.github/workflows/release.yml`):
 
-1. build five platforms (macOS arm64, Linux amd64 and arm64 static, Windows x64 and arm64),
-2. package each (binary + LICENSE, NOTICE, README) and write `SHA256SUMS`,
+1. build Linux (amd64, arm64, static) and Windows (x64, arm64),
+2. package each (binary + LICENSE, NOTICE, THIRD-PARTY.md, README) and write `SHA256SUMS`,
 3. write the release text with `scripts/release-notes.sh` (download table, one-line install commands, and this
    version's section of `CHANGELOG.md`),
-4. publish the GitHub release.
+4. publish the GitHub release,
+5. then build macOS (arm64) and attach it to the release, adding its line to `SHA256SUMS`
+   (`scripts/release-macos.sh`).
+
+GitHub's macOS runners can take hours to be assigned, so the release does not wait for them. Until the macOS
+archive is attached, `scripts/install.sh` and the download page give Macs the newest release that has one.
+If the macos job never runs, cancel it and attach the archive from an Apple silicon Mac with `gh` signed in:
+
+```sh
+scripts/release-macos.sh v0.2.0    # builds a clean copy of the tag, uploads the archive and SHA256SUMS
+```
 
 The [download page](https://sjkimwhatap.github.io/mpp/) (`site/`) reads the release list from the GitHub API in the
 browser, so a new version appears as soon as the release is published. No redeploy is needed.
@@ -33,7 +43,7 @@ git push origin main v0.2.0
 ```
 
 When "Release" finishes in the Actions tab, the new version is on the releases page and the download page.
-If one platform fails to build, no release is made. Fix it, then delete and re-push the tag
+If a Linux or Windows build fails, no release is made. Fix it, then delete and re-push the tag
 (`git tag -d v0.2.0 && git push origin :refs/tags/v0.2.0`).
 
 ## Artifact names

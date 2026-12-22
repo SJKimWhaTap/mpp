@@ -49,11 +49,15 @@ fetch() { # url file
 
 tag="${MPP_VERSION:-}"
 if [ -z "$tag" ]; then
+  # The newest release that has this platform's archive: a new release is
+  # published before its macOS archive is attached (release.yml).
   tmpj=$(mktemp)
-  fetch "https://api.github.com/repos/$repo/releases/latest" "$tmpj" || die "cannot reach GitHub"
-  tag=$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$tmpj" | head -n 1)
+  fetch "https://api.github.com/repos/$repo/releases?per_page=10" "$tmpj" || die "cannot reach GitHub"
+  for t in $(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$tmpj"); do
+    if grep -q "\"mpp-$t-$name.tar.gz\"" "$tmpj"; then tag=$t; break; fi
+  done
   rm -f "$tmpj"
-  [ -n "$tag" ] || die "no release found"
+  [ -n "$tag" ] || die "no release has a $name build yet"
 fi
 
 work=$(mktemp -d)

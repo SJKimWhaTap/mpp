@@ -241,10 +241,10 @@ function applyLang() {
   gi.textContent = t('g_install'); gu.textContent = t('g_usage');
   gi.href = `https://github.com/${REPO}/blob/main/docs/INSTALL${suffix}`;
   gu.href = `https://github.com/${REPO}/blob/main/docs/USAGE${suffix}`;
-  if (latest) render(latest.rel, latest.mine);
+  if (latest) render(latest.rel, latest.mine, latest.rels);
 }
 
-function render(rel, mine) {
+function render(rel, mine, rels = [rel]) {
   document.getElementById('ver').textContent = rel.tag_name;
   const assets = rel.assets.filter(a => platformOf(a.name));
   const tbody = document.getElementById('files');
@@ -256,13 +256,17 @@ function render(rel, mine) {
   const sumsP = document.getElementById('sums');
   sumsP.replaceChildren();
   if (sums) sumsP.append(t('sums') + ': ', el('a', { href: sums.browser_download_url }, 'SHA256SUMS'));
-  const date = day(rel.published_at);
-  const mineAsset = mine && assets.find(a => a.name.includes('-' + mine + '.'));
+  // The newest release with a build for this platform: a release is
+  // published before its macOS archive is attached.
+  const has = r => r.assets.find(a => platformOf(a.name) && a.name.includes('-' + mine + '.'));
+  const recRel = (mine && rels.find(has)) || rel;
+  const date = day(recRel.published_at);
+  const mineAsset = mine && has(recRel);
   const name = document.getElementById('rec-name'), meta = document.getElementById('rec-meta'), btn = document.getElementById('rec-btn');
   meta.removeAttribute('data-i18n');
   if (mineAsset) {
     name.textContent = platformOf(mineAsset.name);
-    meta.textContent = `${rel.tag_name} · ${human(mineAsset.size)} · ${t('released')} ${date}`;
+    meta.textContent = `${recRel.tag_name} · ${human(mineAsset.size)} · ${t('released')} ${date}`;
     btn.href = mineAsset.browser_download_url;
   } else {
     name.textContent = rel.tag_name;
@@ -295,8 +299,8 @@ async function load() {
       document.getElementById('rec-meta').textContent = t('none');
       return;
     }
-    latest = { rel: rels[0], mine };
-    render(rels[0], mine);
+    latest = { rel: rels[0], mine, rels };
+    render(rels[0], mine, rels);
     renderOlder(rels.slice(1));
   } catch (e) {
     const msg = el('td', { colspan: 3, class: 'note' }, t('error') + ' ', el('a', { href: `https://github.com/${REPO}/releases` }, 'GitHub Releases'));
