@@ -2182,7 +2182,9 @@ mod tests {
         let shift = |a: &mut App, code| a.on_key(KeyEvent::new(code, KeyModifiers::SHIFT));
         shift(&mut a, TK::Down);
         shift(&mut a, TK::Down);
-        assert_eq!(a.st.settings.columns.order, ["owner", "group", "mode", "size", "date"]);
+        // It swaps with the rows shown: Windows has no owner or group rows.
+        let moved = if mpp_sys::users::SHOW_OWNER { ["owner", "group", "mode", "size", "date"] } else { ["size", "owner", "group", "date", "mode"] };
+        assert_eq!(a.st.settings.columns.order, moved);
         // The selection followed the moved column.
         let Some(Dialog::Menu { items, sel, .. }) = &a.dialog else { panic!() };
         assert!(matches!(items[*sel].action, MenuAction::ToggleColumn("mode")));
