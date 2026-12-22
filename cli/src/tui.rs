@@ -138,6 +138,9 @@ pub struct App {
     pub quit: bool,
     /// The folder last made this process's working directory.
     cwd: Option<PathBuf>,
+    /// Columns drawn last frame, per pane (settings notes the ones that are
+    /// on but had no room).
+    shown_cols: [Vec<Col>; 2],
     /// A shell command to run in this terminal (editor, pager), then resume.
     pub run_external: Option<String>,
     menu_files: Vec<PathBuf>,
@@ -224,6 +227,7 @@ impl App {
             splash_until: None,
             quit: false,
             cwd: None,
+            shown_cols: [Vec::new(), Vec::new()],
             run_external: None,
             menu_files: Vec::new(),
             last_click: None,
@@ -550,9 +554,12 @@ impl App {
         items.push(MenuItem::new(format!("{}{}", tr("  날짜와 시간 (12/20 22:20)", "  Date and time (12/20 22:20)", "  日付と時刻 (12/20 22:20)", "  日期和时间 (12/20 22:20)"), dot(!rel)), MenuAction::RelativeDates(false)));
         items.push(MenuItem::new(format!("{}{}", tr("  지난 시간 (3d4h)", "  Time ago (3d4h)", "  経過時間 (3d4h)", "  距今时间 (3d4h)"), dot(rel)), MenuAction::RelativeDates(true)));
         items.push(MenuItem::sep());
-        items.push(MenuItem::new(tr("표시할 칸", "Columns", "表示する列", "显示的列"), MenuAction::None));
+        items.push(MenuItem::new(
+            tr("표시할 칸  (Space 켜기/끄기 · ⇧↑↓ 순서)", "Columns  (Space on/off · ⇧↑↓ move)", "表示する列  (Space オン/オフ · ⇧↑↓ 並べ替え)", "显示的列  (Space 开关 · ⇧↑↓ 调整顺序)"),
+            MenuAction::None,
+        ));
         let cols = self.st.settings.columns;
-        for name in crate::settings::Columns::NAMES {
+        for name in cols.order {
             if name == "owner" && !mpp_sys::users::SHOW_OWNER {
                 continue;
             }
@@ -562,7 +569,10 @@ impl App {
                 "mode" => tr("권한", "Mode", "権限", "权限"),
                 _ => tr("소유자", "Owner", "所有者", "所有者"),
             };
-            items.push(MenuItem::new(format!("  [{}] {label}", if cols.get(name) { "x" } else { " " }), MenuAction::ToggleColumn(name)));
+            let col = Col::from_name(name);
+            let no_room = cols.get(name) && !self.shown_cols.iter().any(|v| v.contains(&col));
+            let note = if no_room { tr("  (공간 부족)", "  (no room)", "  (幅が足りない)", "  （空间不足）") } else { "" };
+            items.push(MenuItem::new(format!("  [{}] {label}{note}", if cols.get(name) { "x" } else { " " }), MenuAction::ToggleColumn(name)));
         }
         items.extend(vec![
             MenuItem::sep(),
@@ -772,6 +782,19 @@ impl App {
                 _ => self.dialog = None,
             },
             Dialog::Menu { items, sel, .. } => {
+                // ⇧↑ / ⇧↓ on a column in settings moves it.
+                if ev.modifiers.contains(KeyModifiers::SHIFT) && matches!(ev.code, TK::Up | TK::Down) {
+                    let to = if ev.code == TK::Up { sel.checked_sub(1) } else { Some(*sel + 1) };
+                    if let (Some(MenuAction::ToggleColumn(a)), Some(to)) = (items.get(*sel).map(|i| &i.action), to) {
+                        if let Some(MenuAction::ToggleColumn(b)) = items.get(to).map(|i| &i.action) {
+                            let (a, b) = (*a, *b);
+                            self.st.settings.columns.swap(a, b);
+                            self.st.settings.save();
+                            self.settings_menu_at(Some(to));
+                        }
+                    }
+                    return;
+                }
                 let n = items.len();
                 let step = |from: usize, fwd: bool| -> usize {
                     let mut i = from;
@@ -1135,11 +1158,18 @@ impl App {
             f.render_widget(Paragraph::new(fit(&format!(" {}", nfc(&self.st.pane_title(pane))), w)).style(hstyle), header);
         }
 
-        // Columns. The name keeps at least NAME_MIN cells; the others are
-        // added in priority order while they fit: size, date, then
-        // permissions and owner (wide panes only). The info line above the
-        // status shows all of them for the active pane's cursor row.
-        let cols_on = columns_for(w, self.st.settings.columns);
+        // Columns. The name gets what this folder's longest name needs
+        // (between NAME_FLOOR and NAME_CAP); the columns turned on in
+        // settings are added in priority order while they fit: size, date,
+        // permissions, owner. The info line below shows all of them for the
+        // active pane's cursor row.
+        let longest = {
+            let p = &self.st.panes[pane];
+            // Width of the raw name: decomposed Hangul is as wide as composed.
+            (0..p.len()).filter_map(|i| p.entry(i)).map(|e| e.name.width() + usize::from(e.is_dir() || e.kind == EntryKind::Symlink)).max().unwrap_or(0)
+        };
+        let cols_on = columns_for(w, self.st.settings.columns, longest);
+        self.shown_cols[pane] = cols_on.clone();
         let rel = self.st.settings.relative_dates;
         let name_w = w.saturating_sub(2 + cols_on.iter().map(|c| c.width() + 1).sum::<usize>());
         let cols = Rect { y: area.y + 1, height: 1, ..area };
@@ -1588,8 +1618,10 @@ impl App {
     }
 }
 
-const NAME_MIN: usize = 20;
-const NAME_MIN_WIDE: usize = 28;
+/// The name column never gets less than this before columns are added...
+const NAME_FLOOR: usize = 12;
+/// ...and a very long name does not hold back columns past this.
+const NAME_CAP: usize = 32;
 const OWNER_W: usize = 8;
 
 /// Optional list columns, in the order they are added as width allows.
@@ -1602,6 +1634,16 @@ enum Col {
 }
 
 impl Col {
+    /// From a `settings::Columns` name.
+    fn from_name(name: &str) -> Col {
+        match name {
+            "size" => Col::Size,
+            "date" => Col::Date,
+            "mode" => Col::Mode,
+            _ => Col::Owner,
+        }
+    }
+
     fn width(self) -> usize {
         match self {
             Col::Size => 8,
@@ -1623,15 +1665,16 @@ impl Col {
     }
 }
 
-/// Which of the columns turned on in settings fit in a pane `w` cells wide.
-/// Size and date need the name to keep NAME_MIN cells; permissions and
-/// owner need NAME_MIN_WIDE.
-fn columns_for(w: usize, wanted: crate::settings::Columns) -> Vec<Col> {
+/// Which of the columns turned on in settings fit in a pane `w` cells wide
+/// whose longest name is `longest` cells: a column is added only while the
+/// name keeps `longest` (clamped to NAME_FLOOR..=NAME_CAP) cells.
+fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Vec<Col> {
+    let min = longest.clamp(NAME_FLOOR, NAME_CAP);
     let mut on = Vec::new();
     let mut used = 2;
-    for (c, min) in [(Col::Size, NAME_MIN), (Col::Date, NAME_MIN), (Col::Mode, NAME_MIN_WIDE), (Col::Owner, NAME_MIN_WIDE)] {
+    for c in wanted.order.map(Col::from_name) {
         if c == Col::Owner && !mpp_sys::users::SHOW_OWNER {
-            break;
+            continue;
         }
         let want = match c {
             Col::Size => wanted.size,
@@ -1934,6 +1977,57 @@ mod tests {
         key(&mut a, TK::Esc);
         let s = render_at(&mut a, 140, 16);
         assert!(s.contains("Modified") && s.contains("Size"));
+    }
+
+    #[test]
+    fn settings_say_which_columns_have_no_room() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        let label = |a: &App, name: &str| match &a.dialog {
+            Some(Dialog::Menu { items, .. }) => items.iter().find(|i| matches!(i.action, MenuAction::ToggleColumn(n) if n == name)).map(|i| i.label.clone()).unwrap(),
+            _ => panic!("no menu"),
+        };
+        // Two 30-cell panes: only size fits; mode is on but has no room.
+        render_at(&mut a, 60, 16);
+        key(&mut a, TK::Char('s'));
+        assert!(label(&a, "mode").contains("(no room)"));
+        assert!(!label(&a, "size").contains("(no room)"));
+        key(&mut a, TK::Esc);
+        // Wide: every column is drawn, no notes.
+        render_at(&mut a, 200, 16);
+        key(&mut a, TK::Char('s'));
+        assert!(!label(&a, "mode").contains("(no room)"));
+    }
+
+    #[test]
+    fn shift_arrows_reorder_columns_in_settings() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        key(&mut a, TK::Char('s'));
+        // Select "Size" (the first column) and move it down twice.
+        if let Some(Dialog::Menu { items, sel, .. }) = &mut a.dialog {
+            *sel = items.iter().position(|i| matches!(i.action, MenuAction::ToggleColumn("size"))).unwrap();
+        }
+        let shift = |a: &mut App, code| a.on_key(KeyEvent::new(code, KeyModifiers::SHIFT));
+        shift(&mut a, TK::Down);
+        shift(&mut a, TK::Down);
+        assert_eq!(a.st.settings.columns.order, ["date", "mode", "size", "owner"]);
+        // The selection followed the moved column.
+        let Some(Dialog::Menu { items, sel, .. }) = &a.dialog else { panic!() };
+        assert!(matches!(items[*sel].action, MenuAction::ToggleColumn("size")));
+        // ⇧↑ at the top of the list, or on a non-column row, does nothing.
+        shift(&mut a, TK::Up);
+        shift(&mut a, TK::Up);
+        shift(&mut a, TK::Up);
+        assert_eq!(a.st.settings.columns.order, ["size", "date", "mode", "owner"]);
+        // Columns are drawn in the new order.
+        let mut b = crate::settings::Columns::default();
+        b.swap("size", "date");
+        a.st.settings.columns = b;
+        key(&mut a, TK::Esc);
+        let s = render_at(&mut a, 200, 16);
+        let head = s.lines().find(|l| l.contains("Modified")).unwrap();
+        assert!(head.find("Modified").unwrap() < head.find("Size").unwrap(), "{head}");
     }
 
     #[test]
@@ -2374,25 +2468,37 @@ mod tests {
     fn mode_and_owner_columns_only_when_wide() {
         crate::i18n::set_lang(crate::i18n::Lang::Ko);
         let all = crate::settings::Columns::default();
-        assert_eq!(columns_for(30, all), vec![]);
-        assert_eq!(columns_for(55, all), vec![Col::Size, Col::Date]);
-        assert_eq!(columns_for(70, all), vec![Col::Size, Col::Date, Col::Mode]);
-        let wide = if mpp_sys::users::SHOW_OWNER { vec![Col::Size, Col::Date, Col::Mode, Col::Owner] } else { vec![Col::Size, Col::Date, Col::Mode] };
-        assert_eq!(columns_for(90, all), wide);
+        let every = if mpp_sys::users::SHOW_OWNER { vec![Col::Size, Col::Date, Col::Mode, Col::Owner] } else { vec![Col::Size, Col::Date, Col::Mode] };
+        // Name 20 cells: 2 + 20 + size 9 + date 12 + mode 11 + owner 9.
+        assert_eq!(columns_for(30, all, 20), vec![]);
+        assert_eq!(columns_for(43, all, 20), vec![Col::Size, Col::Date]);
+        assert_eq!(columns_for(54, all, 20), vec![Col::Size, Col::Date, Col::Mode]);
+        assert_eq!(columns_for(63, all, 20), every);
+        // Short names leave room for every column in a ~60-cell pane; the
+        // name never shrinks below NAME_FLOOR.
+        assert_eq!(columns_for(60, all, 5), every);
+        assert_eq!(columns_for(60, all, 5), columns_for(60, all, NAME_FLOOR));
+        // A very long name does not hold back columns past NAME_CAP.
+        assert_eq!(columns_for(120, all, 200), every);
         // Columns turned off in settings are skipped; the rest still fit by width.
         let no_size_mode = crate::settings::Columns { size: false, mode: false, ..all };
-        assert_eq!(columns_for(40, no_size_mode), vec![Col::Date]);
+        assert_eq!(columns_for(40, no_size_mode, 20), vec![Col::Date]);
         let owner = if mpp_sys::users::SHOW_OWNER { vec![Col::Date, Col::Owner] } else { vec![Col::Date] };
-        assert_eq!(columns_for(90, no_size_mode), owner);
+        assert_eq!(columns_for(90, no_size_mode, 20), owner);
         let (_t, mut a) = app();
         let me = mpp_sys::users::user_name(mpp_sys::users::current_uid());
-        // Two 50-cell panes: no mode column, but the info line has it all,
-        // for the active pane only, starting with the full path.
+        // Two 30-cell panes: no room for the mode column...
+        let s = render_at(&mut a, 60, 16);
+        assert!(!s.contains("권한"), "{s}");
+        // ...two 50-cell panes with short names: it fits. The info line has
+        // it all, for the active pane only, starting with the full path.
         // The folder's mode depends on the umask.
         let mode = a.st.pane().entry(a.st.pane().cursor()).unwrap().mode_string();
         let s = render_at(&mut a, 100, 16);
-        assert!(!s.contains("권한"));
-        let info: Vec<&str> = s.lines().filter(|l| l.contains(&mode)).collect();
+        assert!(s.contains("권한"), "{s}");
+        let info: Vec<&str> = s.lines().filter(|l| l.contains(&format!("  {mode}"))).collect();
+        assert!(!info.is_empty(), "{s}");
+        let info: Vec<&str> = info.into_iter().filter(|l| l.contains(std::path::MAIN_SEPARATOR)).collect();
         assert_eq!(info.len(), 1, "{s}");
         let sep = std::path::MAIN_SEPARATOR;
         let owner = if mpp_sys::users::SHOW_OWNER { format!(" {me} ") } else { "  ".into() };

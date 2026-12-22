@@ -21,7 +21,8 @@ Quit with `q` (or F10, Ctrl-Q, Ctrl-C). Both folders are restored next time.
 ## The screen
 
 - Each pane shows its **full path** on top (blue in the active pane; click it to edit). `Tab` switches panes.
-- Wide panes add permission and owner columns; the **info line** below the panes shows everything about the cursor row.
+- The name column takes what the folder's longest name needs; size, date, permission and owner columns fill the rest,
+  in that order, as far as they fit. The **info line** below the panes shows everything about the cursor row.
 - Folders end in `/`, links in `@`; the cursor is the blue row, checks are orange ✓.
 - The date column shows the time for items from this year and the year for older ones; dates with a year are a shade grayer, so recent items stand out.
 - mpp's working directory follows the active pane: switching panes or folders changes it, so commands started from
@@ -127,8 +128,11 @@ Without one, text opens in `less` (Notepad on Windows).
 
 - **Dates**: *Date and time* (above) or *Time ago*: how long since the change, compact, in the two largest units
   (`42s`, `3m20s`, `5d4h`, `1mo10d`, `2y3mo`; y = 365 days, mo = 30 days). The info line always shows the exact time.
-- **Columns**: turn Size, Modified, Mode and Owner on or off. The name is always shown; columns that are on still
-  appear only when the pane is wide enough.
+- **Columns**: turn Size, Modified, Mode and Owner on or off (`Space`), and move the selected one up or down with
+  `⇧↑` / `⇧↓`: the order is their order on screen, left to right, and their priority when space is short.
+  The name is always shown first. A column that is on appears
+  when there is room next to the folder's longest name (at least 12, at most 32 cells for names); one that has no
+  room in either pane is marked *(no room)* in this menu.
 - **View editor**: a terminal command or an application, or none.
 - **Empty Trash…** and **Edit keys** (opens the keys file; saving applies it).
 

@@ -29,7 +29,7 @@ mpp is an independent implementation and is not affiliated with MDIR.
 - Open with the default app (`Enter`), choose another app and set it as the default (`o`),
   view text in your editor or `less` and everything else in Quick Look / the default app (`Space`).
 - Full path at the top of each pane — click it to edit, copy or paste a path.
-- Info line with permissions, owner, group, exact size and time; mode/owner columns on wide panes.
+- Info line with permissions, owner, group, exact size and time; size, date, mode and owner columns as room allows (choose them in settings).
 - Mouse: click, double-click, `⇧`-click ranges, right-click menu, wheel, clickable shortcut bar.
 - English (default), Korean, Japanese and Chinese UI, with dates in each language's format. Keys keep working with the Korean input source on (ㅡ = M, ㅊ = C, …),
   and decomposed (NFD) Hangul file names are shown composed.
@@ -76,7 +76,7 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 
 ### Settings and languages
 
-`s` opens settings: the language, dates as *date and time* or *time ago* (`5d4h`), which columns to show
+`s` opens settings: the language, dates as *date and time* or *time ago* (`5d4h`), which columns to show and in what order
 (size, modified, mode, owner), the viewer used by `Space` (your editor, `less` or the default app),
 **Empty Trash…**, and **Edit keys…** to change any hotkey.
 

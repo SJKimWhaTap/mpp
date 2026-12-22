@@ -5,6 +5,15 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
+### Added
+- Reorder columns in settings with `⇧↑` / `⇧↓`.
+
+### Changed
+- The name column is sized to the folder's longest name, so the columns turned on in settings get the rest of the
+  width; a column with no room is marked "(no room)" in settings.
+
 ## [0.1.1] - 2026-12-22
 
 ### Added
