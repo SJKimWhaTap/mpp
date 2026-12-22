@@ -5,10 +5,17 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-22
+
+### Added
+- `3`: two panes where the active one takes two thirds of the width (2:1, follows `Tab`), next to `1` (one pane)
+  and `2` (1:1). The layout is kept for the next start.
+
 ### Changed
 - Releases no longer wait for GitHub's macOS runner: Linux and Windows are published first and the macOS archive
   is attached when its build runs (or with `scripts/release-macos.sh` from a Mac). Until then the install script and
   the download page give Macs the newest release that has a macOS build.
+- The startup notice stays until a key is pressed (or a click) instead of closing after 8 seconds.
 
 ## [0.1.6] - 2026-12-22
 

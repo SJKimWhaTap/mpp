@@ -82,6 +82,8 @@ pub struct State {
     pub panes: [PaneState; 2],
     pub active: usize,
     pub one_pane: bool,
+    /// With two panes: the active one gets two thirds of the width (2:1).
+    pub wide: bool,
     pub input: Option<InputKind>,
     pub undo: Option<(Undo, String)>,
     pub message: String,
@@ -121,6 +123,7 @@ impl State {
             panes: [PaneState::new(left.clone()), PaneState::new(right.clone())],
             active: 0,
             one_pane: false,
+            wide: false,
             input: None,
             undo: None,
             message: String::new(),
@@ -146,6 +149,22 @@ impl State {
 
     fn pane_mut(&mut self) -> &mut PaneState {
         &mut self.panes[self.active]
+    }
+
+    /// The pane layout as its key: '1' one pane, '2' halves, '3' 2:1.
+    pub fn layout(&self) -> char {
+        if self.one_pane {
+            '1'
+        } else if self.wide {
+            '3'
+        } else {
+            '2'
+        }
+    }
+
+    pub fn set_layout(&mut self, c: char) {
+        self.one_pane = c == '1';
+        self.wide = c == '3';
     }
 
     /// Open a location (CLI/URL): directory, optionally with a cursor file.
@@ -363,6 +382,12 @@ impl State {
             }
             TwoPanes => {
                 self.one_pane = false;
+                self.wide = false;
+                return vec![Effect::Redraw];
+            }
+            WidePane => {
+                self.one_pane = false;
+                self.wide = true;
                 return vec![Effect::Redraw];
             }
             ToggleCheck => self.pane_mut().toggle_check(),
@@ -836,6 +861,25 @@ mod tests {
         s.start_editor_command();
         s.commit_input("less +G");
         assert_eq!(s.settings.editor, Some(Editor::Command("less +G".into())));
+    }
+
+    #[test]
+    fn layouts_one_two_and_wide() {
+        let (_t, mut s) = setup();
+        assert_eq!(s.layout(), '2');
+        s.command(Command::WidePane);
+        assert!(!s.one_pane && s.wide && s.layout() == '3');
+        s.command(Command::OnePane);
+        assert_eq!(s.layout(), '1');
+        // 1 then 3 comes back to 2:1; 2 always means even halves.
+        s.command(Command::WidePane);
+        assert_eq!(s.layout(), '3');
+        s.command(Command::TwoPanes);
+        assert!(!s.wide && s.layout() == '2');
+        for c in ['1', '2', '3', 'x'] {
+            s.set_layout(c);
+            assert_eq!(s.layout(), if c == 'x' { '2' } else { c });
+        }
     }
 
     #[test]

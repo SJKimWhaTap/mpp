@@ -50,7 +50,7 @@ Every confirmation shows the names and the count before anything happens.
 | `~` | home folder |
 | `Enter` | enter a folder, open a file with its default app |
 | `Tab` | switch pane |
-| `1` / `2` | one pane / two panes |
+| `1` / `2` / `3` | one pane / two even panes (1:1) / two panes with the active one two thirds wide (2:1, follows `Tab`); kept for the next start |
 | `g`, `Ctrl-L`, click the path | type a path; a file path opens its folder with the cursor on it |
 | `.` | show / hide hidden files |
 | `Ctrl-R` | refresh |

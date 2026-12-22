@@ -70,7 +70,8 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 
 ### One pane with details
 
-`1` shows one wide pane with permission, owner and group columns (`2` brings back two panes).
+`1` shows one wide pane with permission, owner and group columns, `2` two even panes, `3` two panes where the active
+one takes two thirds of the width (it follows `Tab`). The layout is kept for the next start.
 `/` filters the current folder as you type; `.` shows hidden files.
 
 ![One pane with permission and owner columns](docs/images/one-pane.svg)
@@ -133,7 +134,7 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 | Enter, o, x | open, open with, run the file in the terminal |
 | Space | view (built-in viewer: `/` search, `w` wrap, `e` edit, `q` close) |
 | e (F4) | edit in your editor (`$EDITOR`, else vi) |
-| Tab, 1 / 2 | switch pane, one / two panes |
+| Tab, 1 / 2 / 3 | switch pane, one pane / 1:1 / 2:1 (active pane wide) |
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |
 | C V R N (F5 F6 F2 F7) | copy, move, rename, new folder |

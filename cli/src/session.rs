@@ -38,12 +38,19 @@ fn session_file() -> Option<PathBuf> {
     support_dir().map(|d| d.join("session"))
 }
 
-pub fn save(left: &Path, right: &Path) {
+/// The two folders, then the pane layout ('1', '2' or '3').
+pub fn save(left: &Path, right: &Path, layout: char) {
     let Some(f) = session_file() else { return };
     if let Some(dir) = f.parent() {
         let _ = fs::create_dir_all(dir);
     }
-    let _ = fs::write(f, format!("{}\n{}\n", left.display(), right.display()));
+    let _ = fs::write(f, format!("{}\n{}\n{layout}\n", left.display(), right.display()));
+}
+
+/// The layout saved last time (sessions from before 0.1.7 have none).
+pub fn load_layout() -> Option<char> {
+    let text = fs::read_to_string(session_file()?).ok()?;
+    text.lines().nth(2).and_then(|l| l.trim().chars().next()).filter(|c| matches!(c, '1' | '2' | '3'))
 }
 
 pub fn load() -> Option<(PathBuf, PathBuf)> {

@@ -40,7 +40,7 @@ mod viewer;
 use std::io::{stdout, IsTerminal};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event,
@@ -163,13 +163,14 @@ fn run(app: &mut tui::App) -> std::io::Result<()> {
         while !app.quit {
             app.sync_cwd();
             term.draw(|f| app.draw(f))?;
-            let timeout = match app.splash_until {
-                Some(t) => t.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)),
+            let timeout = if app.searching() {
                 // A running find fills its list in the background: redraw often.
-                None if app.searching() => Duration::from_millis(100),
+                Duration::from_millis(100)
+            } else if app.st.settings.relative_dates {
                 // "Time ago" dates count seconds.
-                None if app.st.settings.relative_dates => Duration::from_secs(1),
-                None => Duration::from_secs(3600),
+                Duration::from_secs(1)
+            } else {
+                Duration::from_secs(3600)
             };
             if event::poll(timeout)? {
                 match event::read()? {
@@ -178,8 +179,6 @@ fn run(app: &mut tui::App) -> std::io::Result<()> {
                     Event::Paste(p) => app.on_paste(&p),
                     _ => {}
                 }
-            } else if app.splash_until.is_some_and(|t| Instant::now() >= t) {
-                app.splash_until = None;
             }
             if let Some(line) = app.run_external.take() {
                 let pause = std::mem::take(&mut app.pause_after);
@@ -245,6 +244,9 @@ fn main() -> ExitCode {
 
     let mut st = state::State::new(left.clone(), right);
     st.settings = settings;
+    if let Some(l) = session::load_layout() {
+        st.set_layout(l);
+    }
     if let Some(name) = &req.cursor {
         st.open_location(0, &left, Some(name));
     }
@@ -255,10 +257,10 @@ fn main() -> ExitCode {
         app.st.message = trf!("단축키 파일 문제 {}건: {}", "{} problems in the keys file: {}", "キーファイルの問題 {} 件: {}", "快捷键文件有 {} 处问题：{}", problems.len(), problems.join(" · "));
     }
     if std::env::var_os("MPP_NO_SPLASH").is_none() {
-        app.splash_until = Some(Instant::now() + tui::SPLASH);
+        app.splash = true;
     }
     let result = run(&mut app);
-    session::save(app.st.panes[0].dir(), app.st.panes[1].dir());
+    session::save(app.st.panes[0].dir(), app.st.panes[1].dir(), app.st.layout());
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

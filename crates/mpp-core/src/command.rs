@@ -88,6 +88,8 @@ pub enum Command {
     SwitchPane,
     OnePane,
     TwoPanes,
+    /// Two panes, the active one two thirds wide.
+    WidePane,
     ToggleCheck,
     CheckAll,
     Escape,
@@ -155,6 +157,7 @@ impl CommandRouter {
             (false, false, K::Letter('N')) => NewFolder,
             (true, false, K::Digit(1)) => OnePane,
             (true, false, K::Digit(2)) => TwoPanes,
+            (true, false, K::Digit(3)) => WidePane,
             (true, false, K::Letter('A')) => CheckAll,
             (true, false, K::Letter('L')) => GoToPath,
             (true, false, K::Letter('Z')) => Undo,
@@ -246,6 +249,7 @@ mod tests {
         assert_eq!(R.route(Key::cmd_shift(KeyCode::Letter('C')), InputMode::List), Some(Command::CopyPath));
         assert_eq!(R.route(Key::cmd(KeyCode::Letter('C')), InputMode::List), None);
         assert_eq!(R.route(Key::shift(KeyCode::Slash), InputMode::List), Some(Command::Help));
+        assert_eq!(R.route(Key::cmd(KeyCode::Digit(3)), InputMode::List), Some(Command::WidePane));
     }
 
     #[test]

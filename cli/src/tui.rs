@@ -44,7 +44,6 @@ use crate::settings::{self, Editor};
 use crate::state::{display_name, Effect, InputKind, PendingOp, State};
 use crate::trf;
 
-pub const SPLASH: Duration = Duration::from_secs(8);
 const DOUBLE_CLICK: Duration = Duration::from_millis(450);
 
 const ORANGE: Color = Color::Indexed(208);
@@ -134,7 +133,8 @@ pub struct App {
     input: Vec<char>,
     input_cursor: usize,
     input_sel: Option<(usize, usize)>,
-    pub splash_until: Option<Instant>,
+    /// The startup notice: shown until a key press or a click.
+    pub splash: bool,
     pub quit: bool,
     /// The folder last made this process's working directory.
     cwd: Option<PathBuf>,
@@ -229,7 +229,7 @@ impl App {
             input: Vec::new(),
             input_cursor: 0,
             input_sel: None,
-            splash_until: None,
+            splash: false,
             quit: false,
             cwd: None,
             shown_cols: [Vec::new(), Vec::new()],
@@ -401,7 +401,7 @@ impl App {
     }
 
     pub fn splash_visible(&self) -> bool {
-        self.splash_until.is_some_and(|t| Instant::now() < t)
+        self.splash
     }
 
     // ----- effects ---------------------------------------------------------
@@ -819,7 +819,7 @@ impl App {
         self.check_keys();
         if self.splash_visible() {
             // Any key closes the notice and does nothing else.
-            self.splash_until = None;
+            self.splash = false;
             return;
         }
         if let Some(v) = self.viewer.as_mut() {
@@ -1060,7 +1060,7 @@ impl App {
         let down = |b| matches!(ev.kind, MouseEventKind::Down(bb) if bb == b);
         if self.splash_visible() {
             if matches!(ev.kind, MouseEventKind::Down(_)) {
-                self.splash_until = None;
+                self.splash = false;
             }
             return;
         }
@@ -1213,7 +1213,13 @@ impl App {
         if self.st.one_pane {
             self.draw_pane(f, main, self.st.active);
         } else {
-            let [l, r] = Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(main);
+            // 2:1 gives the active pane two thirds; it follows Tab.
+            let (a, b) = match (self.st.wide, self.st.active) {
+                (false, _) => (1, 1),
+                (true, 0) => (2, 1),
+                (true, _) => (1, 2),
+            };
+            let [l, r] = Layout::horizontal([Constraint::Ratio(a, a + b), Constraint::Ratio(b, a + b)]).areas(main);
             self.draw_pane(f, l, 0);
             self.draw_pane(f, r, 1);
         }
@@ -2204,6 +2210,27 @@ mod tests {
     }
 
     #[test]
+    fn three_gives_the_active_pane_two_thirds() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        // Where the right pane's path header starts on screen row 0.
+        let split = |a: &mut App| {
+            render_at(a, 120, 12);
+            a.hits.header[1].x
+        };
+        assert_eq!(split(&mut a), 60);
+        key(&mut a, TK::Char('3'));
+        assert_eq!(split(&mut a), 80);
+        // Tab: the right pane is active now, and wide.
+        key(&mut a, TK::Tab);
+        assert_eq!(split(&mut a), 40);
+        key(&mut a, TK::Char('1'));
+        assert!(a.st.one_pane);
+        key(&mut a, TK::Char('2'));
+        assert_eq!(split(&mut a), 60);
+    }
+
+    #[test]
     fn space_opens_the_built_in_viewer() {
         crate::i18n::set_lang(crate::i18n::Lang::En);
         let (t, mut a) = app();
@@ -2436,7 +2463,7 @@ mod tests {
         let nfd: String = "39. 컨설팅.txt".nfd().collect();
         fs::write(dir.join(&nfd), "x").unwrap();
         let mut a = App::new(State::new(dir.clone(), t.path().to_path_buf()));
-        a.splash_until = None;
+        a.splash = false;
         while a.st.pane().entry(a.st.pane().cursor()).is_some_and(|e| e.name != nfd) {
             key(&mut a, TK::Down);
         }
@@ -2624,9 +2651,12 @@ mod tests {
     fn splash_swallows_the_first_key() {
         crate::i18n::set_lang(crate::i18n::Lang::Ko);
         let (_t, mut a) = app();
-        a.splash_until = Some(Instant::now() + SPLASH);
+        a.splash = true;
         let (_, s) = render(&mut a);
         assert!(s.contains("아무 키나 누르면 닫힙니다"), "{s}");
+        // No timer: it is still there however long it waits.
+        let (_, s) = render(&mut a);
+        assert!(a.splash_visible() && s.contains("아무 키나 누르면 닫힙니다"), "{s}");
         key(&mut a, TK::Char('m'));
         assert!(!a.splash_visible());
         assert_eq!(a.st.pane().checked_count(), 0, "the key only closed the notice");
@@ -2689,7 +2719,7 @@ mod tests {
                 "dialog" => key(&mut a, TK::Char('c')),
                 "help" => {
                     a.dialog = None;
-                    a.splash_until = Some(Instant::now() + SPLASH);
+                    a.splash = true;
                 }
                 _ => {}
             }
