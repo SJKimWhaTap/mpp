@@ -1,0 +1,15 @@
+[package]
+name = "mpp-core"
+description = "mpp core: pane state, checks, filter, sort, command routing (no UI, no unsafe)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

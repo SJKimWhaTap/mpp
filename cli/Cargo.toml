@@ -1,0 +1,24 @@
+[package]
+name = "mpp"
+description = "mpp: keyboard-first two-pane file manager for the terminal (macOS, Linux, Windows)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "mpp"
+path = "src/main.rs"
+
+[dependencies]
+mpp-core.workspace = true
+mpp-fs.workspace = true
+mpp-sys.workspace = true
+ratatui.workspace = true
+unicode-width.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

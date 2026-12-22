@@ -1,0 +1,6 @@
+/target
+.DS_Store
+/dist
+
+# Product plan: kept locally, not published
+docs/PRD.md
