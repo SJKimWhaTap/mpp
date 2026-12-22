@@ -22,7 +22,8 @@ use crate::LocalTime;
 
 #[allow(deprecated)] // libc::time_t on musl: 64-bit on the targets mpp ships
 pub fn local_time(t: SystemTime) -> Option<LocalTime> {
-    let secs = t.duration_since(UNIX_EPOCH).ok()?.as_secs() as libc::time_t;
+    let since = t.duration_since(UNIX_EPOCH).ok()?;
+    let secs = since.as_secs() as libc::time_t;
     // SAFETY: localtime_r writes into the provided, properly sized struct.
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     let r = unsafe { libc::localtime_r(&secs, &mut tm) };
@@ -35,5 +36,7 @@ pub fn local_time(t: SystemTime) -> Option<LocalTime> {
         day: tm.tm_mday as u32,
         hour: tm.tm_hour as u32,
         minute: tm.tm_min as u32,
+        second: tm.tm_sec as u32,
+        millis: since.subsec_millis(),
     })
 }

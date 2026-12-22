@@ -69,6 +69,8 @@ pub struct LocalTime {
     pub day: u32,
     pub hour: u32,
     pub minute: u32,
+    pub second: u32,
+    pub millis: u32,
 }
 
 /// Unix-style mode bits, owner and group of an entry. On Windows the mode

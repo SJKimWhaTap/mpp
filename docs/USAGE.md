@@ -121,10 +121,10 @@ Without one, text opens in `less` (Notepad on Windows).
 
   | Language | List (this year) | List (older) | Info line |
   |---|---|---|---|
-  | English (US order) | `12/20 22:20` | `12/20/2025` | `12/20/2026 22:20` |
-  | 한국어 | `12/20 22:20` | `2025/12/20` | `2026/12/20 22:20` |
-  | 日本語 | `12/20 22:20` | `2025/12/20` | `2026/12/20 22:20` |
-  | 中文 | `12-20 22:20` | `2025-12-20` | `2026-12-20 22:20` |
+  | English (US order) | `12/20 22:20` | `12/20/2025` | `Dec 20, 2026 22:20:05.123` |
+  | 한국어, 日本語, 中文 | `12-20 22:20` | `2025-12-20` | `2026-12-20 22:20:05.123` |
+
+  The info line shows the time to the millisecond.
 
 - **Dates**: *Date and time* (above) or *Time ago*: how long since the change, compact, in the two largest units
   (`42s`, `3m20s`, `5d4h`, `1mo10d`, `2y3mo`; y = 365 days, mo = 30 days). The info line always shows the exact time.

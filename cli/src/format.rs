@@ -53,8 +53,7 @@ fn date_width_for(l: Lang) -> usize {
 }
 
 /// Short date for the list: time of day this year, the year otherwise.
-/// en (US order, 24-hour) "12/20 22:20" / "12/20/2025", ko "12/20 22:20" / "2025/12/20",
-/// ja "12/20 22:20" / "2025/12/20", zh "12-20 22:20" / "2025-12-20".
+/// en (US order, 24-hour) "12/20 22:20" / "12/20/2025"; ko, ja, zh "12-20 22:20" / "2025-12-20".
 pub fn modified(t: Option<SystemTime>) -> String {
     let Some(lt) = t.and_then(mpp_sys::local_time) else {
         return String::new();
@@ -112,25 +111,24 @@ pub fn full_time(t: Option<SystemTime>) -> String {
 
 fn short_date(t: &LocalTime, this_year: bool, l: Lang) -> String {
     let (y, mo, d, h, mi) = (t.year, t.month, t.day, t.hour, t.minute);
+    // English uses slashes (US month/day order); Korean, Japanese and
+    // Chinese use ISO-style dashes.
     match (l, this_year) {
         (Lang::En, true) => format!("{mo:02}/{d:02} {h:02}:{mi:02}"),
         (Lang::En, false) => format!("{mo:02}/{d:02}/{y}"),
-        (Lang::Ko, true) => format!("{mo:02}/{d:02} {h:02}:{mi:02}"),
-        (Lang::Ko, false) => format!("{y}/{mo:02}/{d:02}"),
-        (Lang::Ja, true) => format!("{mo:02}/{d:02} {h:02}:{mi:02}"),
-        (Lang::Ja, false) => format!("{y}/{mo:02}/{d:02}"),
-        (Lang::Zh, true) => format!("{mo:02}-{d:02} {h:02}:{mi:02}"),
-        (Lang::Zh, false) => format!("{y}-{mo:02}-{d:02}"),
+        (_, true) => format!("{mo:02}-{d:02} {h:02}:{mi:02}"),
+        (_, false) => format!("{y}-{mo:02}-{d:02}"),
     }
 }
 
+/// The info line: to the millisecond. en `Dec 20, 2026 22:20:05.123`,
+/// ko / ja / zh `2026-12-20 22:20:05.123`.
 fn long_date(t: &LocalTime, l: Lang) -> String {
-    let (y, mo, d, h, mi) = (t.year, t.month, t.day, t.hour, t.minute);
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let (y, mo, d, h, mi, s, ms) = (t.year, t.month, t.day, t.hour, t.minute, t.second, t.millis);
     match l {
-        Lang::En => format!("{mo:02}/{d:02}/{y} {h:02}:{mi:02}"),
-        Lang::Ko => format!("{y}/{mo:02}/{d:02} {h:02}:{mi:02}"),
-        Lang::Ja => format!("{y}/{mo:02}/{d:02} {h:02}:{mi:02}"),
-        Lang::Zh => format!("{y}-{mo:02}-{d:02} {h:02}:{mi:02}"),
+        Lang::En => format!("{} {d:02}, {y} {h:02}:{mi:02}:{s:02}.{ms:03}", MONTHS[(mo.clamp(1, 12) - 1) as usize]),
+        _ => format!("{y}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}.{ms:03}"),
     }
 }
 
@@ -170,7 +168,7 @@ mod tests {
     }
 
     fn at(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> LocalTime {
-        LocalTime { year, month, day, hour, minute }
+        LocalTime { year, month, day, hour, minute, second: 5, millis: 7 }
     }
 
     #[test]
@@ -185,17 +183,17 @@ mod tests {
         assert_eq!(short_date(&midnight, true, Lang::En), "01/05 00:07");
         assert_eq!(short_date(&noon, true, Lang::En), "01/05 12:00");
         assert_eq!(short_date(&pm, false, Lang::En), "12/20/2026");
-        assert_eq!(long_date(&pm, Lang::En), "12/20/2026 22:20");
-        assert_eq!(long_date(&am, Lang::En), "01/05/2026 09:05");
-        assert_eq!(short_date(&pm, true, Lang::Ko), "12/20 22:20");
-        assert_eq!(short_date(&pm, false, Lang::Ko), "2026/12/20");
-        assert_eq!(long_date(&pm, Lang::Ko), "2026/12/20 22:20");
-        assert_eq!(short_date(&pm, true, Lang::Ja), "12/20 22:20");
-        assert_eq!(short_date(&pm, false, Lang::Ja), "2026/12/20");
-        assert_eq!(long_date(&pm, Lang::Ja), "2026/12/20 22:20");
+        assert_eq!(long_date(&pm, Lang::En), "Dec 20, 2026 22:20:05.007");
+        assert_eq!(long_date(&am, Lang::En), "Jan 05, 2026 09:05:05.007");
+        assert_eq!(short_date(&pm, true, Lang::Ko), "12-20 22:20");
+        assert_eq!(short_date(&pm, false, Lang::Ko), "2026-12-20");
+        assert_eq!(long_date(&pm, Lang::Ko), "2026-12-20 22:20:05.007");
+        assert_eq!(short_date(&pm, true, Lang::Ja), "12-20 22:20");
+        assert_eq!(short_date(&pm, false, Lang::Ja), "2026-12-20");
+        assert_eq!(long_date(&pm, Lang::Ja), "2026-12-20 22:20:05.007");
         assert_eq!(short_date(&pm, true, Lang::Zh), "12-20 22:20");
         assert_eq!(short_date(&pm, false, Lang::Zh), "2026-12-20");
-        assert_eq!(long_date(&pm, Lang::Zh), "2026-12-20 22:20");
+        assert_eq!(long_date(&pm, Lang::Zh), "2026-12-20 22:20:05.007");
     }
 
     #[test]

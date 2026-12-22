@@ -188,6 +188,8 @@ pub fn local_time(t: SystemTime) -> Option<LocalTime> {
         day: local.wDay as u32,
         hour: local.wHour as u32,
         minute: local.wMinute as u32,
+        second: local.wSecond as u32,
+        millis: local.wMilliseconds as u32,
     })
 }
 

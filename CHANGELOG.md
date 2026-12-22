@@ -5,6 +5,12 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+### Changed
+- Korean, Japanese and Chinese dates use dashes (`2025-12-20`, `12-20 22:20`); English keeps slashes.
+- The info line shows the time to the millisecond: `2026-12-20 22:20:05.123`, in English `Dec 20, 2026 22:20:05.123`.
+
 ## [0.1.2] - 2026-12-22
 
 ### Added
