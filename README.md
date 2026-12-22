@@ -27,7 +27,8 @@ mpp is an independent implementation and is not affiliated with MDIR.
   File operations never overwrite silently: no-replace renames, exclusive creates, identity checks before every step.
 - `/` filters the current folder as you type; `f` **finds** by part of a name in all subfolders (in the background).
 - Open with the default app (`Enter`), choose another app and set it as the default (`o`),
-  view text in your editor or `less` and everything else in Quick Look / the default app (`Space`).
+  view text in the **built-in viewer** with syntax colors for ~200 languages and the VIRCA ActionBook / ActionFlow /
+  ActionPage files (`Space`), everything else in Quick Look / the default app.
 - Full path at the top of each pane — click it to edit, copy or paste a path.
 - Info line with permissions, owner, group, exact size and time; size, date, mode, owner and group columns as room allows (choose them in settings).
 - Mouse: click, double-click, `⇧`-click ranges, right-click menu, wheel, clickable shortcut bar.
@@ -74,10 +75,21 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 
 ![One pane with permission and owner columns](docs/images/one-pane.svg)
 
+### Built-in viewer
+
+`Space` on a text file opens it full screen with syntax colors, line numbers and search (`/`, `n`, `N`); `w` wraps long
+lines, `e` opens your editor, `q` closes. Colors come from the grammars `bat` uses (C, Java, Python, Go, XML, YAML,
+JSON, INI/`.conf`, `.properties`, shell, SQL, Markdown, logs and ~190 more) plus the VIRCA ActionBook (`.book` `.act`),
+ActionFlow (`.flow`) and ActionPage (`.page` `.actdoc`) grammars, in the same colors as the VIRCA vim syntax.
+
+![The viewer on an ActionBook file](docs/images/viewer.svg)
+
+![The viewer on a Java file](docs/images/viewer-java.svg)
+
 ### Settings and languages
 
 `s` opens settings: the language, dates as *date and time* or *time ago* (`5d4h`), which columns to show and in what order
-(size, modified, mode, owner, group), the viewer used by `Space` (your editor, `less` or the default app),
+(size, modified, mode, owner, group), an editor for `Space` instead of the built-in viewer,
 **Empty Trash…**, and **Edit keys…** to change any hotkey.
 
 ![Settings](docs/images/settings.svg)
@@ -119,7 +131,8 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 | ←, → | parent folder, into folder |
 | ~ | home folder |
 | Enter, o, x | open, open with, run the file in the terminal |
-| Space | view |
+| Space | view (built-in viewer: `/` search, `w` wrap, `e` edit, `q` close) |
+| e (F4) | edit in your editor (`$EDITOR`, else vi) |
 | Tab, 1 / 2 | switch pane, one / two panes |
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |

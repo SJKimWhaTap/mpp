@@ -65,6 +65,7 @@ pub enum Action {
     /// Run the file under the cursor in this terminal.
     Run,
     Home,
+    Edit,
     Quit,
     Input(InputAction),
 }
@@ -123,7 +124,7 @@ pub const ACTIONS: &[ActionDef] = &[
     def("enter_dir", C(K::EnterDir), "하위 폴더로", "into the folder", "フォルダに入る", "进入文件夹", "right"),
     def("open", C(K::Open), "열기 (폴더 진입, 파일은 기본 앱)", "open (folder: enter, file: default app)", "開く (フォルダは中へ、ファイルは既定のアプリ)", "打开（文件夹则进入，文件用默认应用）", "enter"),
     def("open_with", C(K::OpenWith), "다른 앱으로 열기 · 기본 앱 지정", "open with · set the default app", "このアプリで開く · 既定のアプリを設定", "打开方式 · 设置默认应用", "o, shift-enter"),
-    def("view", C(K::Preview), "보기 (텍스트는 편집기, 없으면 less · 그 밖은 Quick Look·기본 앱)", "view (text: your editor or less · others: Quick Look or default app)", "表示 (テキストはエディタ、なければ less · その他は Quick Look・既定のアプリ)", "查看（文本用编辑器，没有则用 less · 其他用 Quick Look 或默认应用）", "space"),
+    def("view", C(K::Preview), "보기 (텍스트는 내장 뷰어·구문 색, 편집기를 정했으면 편집기 · 그 밖은 Quick Look·기본 앱)", "view (text: built-in colored viewer, or your editor if set · others: Quick Look or default app)", "表示 (テキストは内蔵ビューア・色分け、エディタ指定時はエディタ · その他は Quick Look・既定のアプリ)", "查看（文本用内置查看器并语法着色，设置了编辑器则用编辑器 · 其他用 Quick Look 或默认应用）", "space"),
     def("switch_pane", C(K::SwitchPane), "패널 교체", "switch pane", "ペイン切り替え", "切换窗格", "tab, shift-tab"),
     def("one_pane", C(K::OnePane), "한 패널", "one pane", "1 ペイン", "单窗格", "1"),
     def("two_panes", C(K::TwoPanes), "두 패널", "two panes", "2 ペイン", "双窗格", "2"),
@@ -139,6 +140,7 @@ pub const ACTIONS: &[ActionDef] = &[
     def("new_folder", C(K::NewFolder), "새 폴더", "new folder", "新規フォルダ", "新建文件夹", "n, f7"),
     def("trash", C(K::Trash), "휴지통으로", "move to Trash", "ゴミ箱へ", "移到回收站", TRASH_KEYS),
     def("undo", C(K::Undo), "되돌리기", "undo", "元に戻す", "撤销", "u, ctrl-z"),
+    def("edit", Action::Edit, "편집 (설정의 편집기, 없으면 $VISUAL·$EDITOR·vi)", "edit (the editor from settings, else $VISUAL, $EDITOR, vi)", "編集 (設定のエディタ、なければ $VISUAL・$EDITOR・vi)", "编辑（设置中的编辑器，否则 $VISUAL、$EDITOR、vi）", "e, f4"),
     def("home", Action::Home, "홈 폴더로", "go to the home folder", "ホームフォルダへ", "转到主文件夹", "~"),
     def("run", Action::Run, "커서 파일 실행 (터미널에서, 끝나면 Enter로 복귀)", "run the file under the cursor (in the terminal; Enter to come back)", "カーソルのファイルを実行 (ターミナルで、終了後 Enter で戻る)", "运行光标处的文件（在终端中，结束后按 Enter 返回）", "x"),
     def("empty_trash", Action::EmptyTrash, "휴지통 비우기 (확인 후, 되돌릴 수 없음)", "empty the Trash (asks first; cannot be undone)", "ゴミ箱を空にする (確認あり、元に戻せない)", "清空回收站（会先确认，无法撤销）", EMPTY_TRASH_KEYS),
@@ -604,6 +606,8 @@ mod tests {
         assert_eq!(list(&km, TK::Char('x'), N), Some(Action::Run));
         assert_eq!(list(&km, TK::Char('~'), KeyModifiers::SHIFT), Some(Action::Home));
         assert_eq!(list(&km, TK::Char('~'), N), Some(Action::Home));
+        assert_eq!(list(&km, TK::Char('e'), N), Some(Action::Edit));
+        assert_eq!(list(&km, TK::F(4), N), Some(Action::Edit));
         assert_eq!(list(&km, TK::Char('ㅌ'), N), Some(Action::Run));
         // Trash without a Del key (Mac keyboards): d, ⌥⌫; empty with ⌥⇧⌫.
         assert_eq!(list(&km, TK::Char('d'), N), cmd(K::Trash));

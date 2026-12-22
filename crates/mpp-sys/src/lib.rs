@@ -49,6 +49,8 @@ mod windows;
 use windows as os;
 
 pub use os::{apps, clipboard, dirs, shell, users};
+/// Content sniffing: no NUL and valid UTF-8 in the first 8 KB.
+pub use text::looks_like_text;
 pub use os::{copy_item, copy_metadata, empty_trash, rename_excl, trash, trash_restored};
 pub use os::{device, file_id, file_meta, is_hidden, local_time, open_with_default_app, preferred_languages};
 

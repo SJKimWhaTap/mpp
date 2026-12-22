@@ -5,6 +5,20 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
+### Added
+- Built-in viewer for `Space` on text files: full screen, read-only, with syntax colors, line numbers, search (`/` `n`
+  `N`, smartcase), wrap on/off (`w`), `e` to edit and reload, `less`/vim keys. Colors for ~200 languages from the
+  grammars `bat` uses (C, Java, Python, Go, XML, YAML, JSON, INI/`.conf`, `.properties`, shell, SQL, Markdown, logs...)
+  and the VIRCA ActionBook (`.book` `.act`), ActionFlow (`.flow`) and ActionPage (`.page` `.actdoc`) grammars, in the
+  colors of the VIRCA vim syntax. Your editor from settings still takes over when set.
+- `e` (F4) edits the file under the cursor: the editor from settings, else `$VISUAL`, `$EDITOR`, `vi` (Notepad on
+  Windows).
+
+### Changed
+- Without an editor in settings, `Space` uses the built-in viewer instead of `less` (Notepad on Windows).
+
 ## [0.1.5] - 2026-12-22
 
 ### Added

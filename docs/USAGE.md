@@ -93,14 +93,37 @@ Every confirmation shows the names and the count before anything happens.
 |---|---|
 | `Enter` | open with the default app |
 | `o`, `⇧Enter` | open with another app; optionally make it the default for that type (macOS, Linux) |
-| `Space` | view: text in your editor, others in Quick Look (macOS) or the default app |
+| `Space` | view: text in the built-in viewer (colored), others in Quick Look (macOS) or the default app |
+| `e`, `F4` | edit in your editor from settings, else `$VISUAL`, `$EDITOR`, `vi` (Notepad on Windows) |
 | `x` | run the file under the cursor in this terminal, in its folder; shows the exit code and waits for `Enter` |
 
 `x` runs programs only: a file with the executable bit on macOS and Linux (`chmod +x`), `.exe` `.com` `.bat` `.cmd`
 `.ps1` on Windows.
 
-Choose the view editor in `s` Settings: a terminal command (`nvim`, `less +G {}` where `{}` is the file) or a GUI app.
-Without one, text opens in `less` (Notepad on Windows).
+### The viewer
+
+`Space` on a text file opens mpp's own read-only viewer, full screen, with syntax colors, line numbers and search.
+
+| Key | Action |
+|---|---|
+| `↑` `↓`, `j` `k`, wheel | scroll a line (three with the wheel) |
+| `Space` `PgDn` `f` / `PgUp` `b` | page down / up (`d` `u`: half a page) |
+| `g` `Home` / `G` `End` | top / end of the file |
+| `/` text `Enter`, `n` / `N` | search, next / previous match (case-insensitive unless the text has a capital) |
+| `w` | wrap long lines on/off (`←` `→` scroll sideways when off) |
+| `#` | line numbers on/off |
+| `e` (F4) | edit: your editor from settings, else `$VISUAL`, `$EDITOR`, `vi` (Notepad on Windows); the viewer reloads after |
+| `q` `Esc` (F3) | close |
+
+Colors come from the Sublime Text grammars that `bat` uses, about 200 languages: C, C++, Java, Kotlin, Python, Go,
+Rust, JavaScript/TypeScript, shell, SQL, XML/HTML, YAML, JSON, TOML, INI and `.conf`, Java `.properties`, Dockerfile,
+nginx, Markdown, logs, diffs and more. The language is picked by file name (`Dockerfile`, `.bashrc`), extension, then the
+first line (`#!/bin/sh`, `<?xml`). VIRCA files are built in, with the colors of the VIRCA vim syntax:
+ActionBook (`.book`, `.act`), ActionFlow (`.flow`) and ActionPage (`.page`, `.actdoc`).
+The viewer reads up to 64 MB; files over 1 MB, or with lines over 10,000 characters, are shown without colors.
+
+To use your editor instead, choose it in `s` Settings: a terminal command (`nvim`, `less +G {}` where `{}` is the file)
+or a GUI app. `Space` then opens text there.
 
 ## Mouse
 
@@ -171,5 +194,5 @@ paste); other ⌘ keys need a terminal that sends them with the kitty keyboard p
 - **macOS won't open my Downloads folder.** The first time, macOS asks whether the terminal app that started mpp may
   access it. If you denied it, allow the terminal app in System Settings ▸ Privacy & Security ▸ Files and Folders.
 - **On Linux, Enter doesn't open files.** Install `xdg-utils` and run mpp in a desktop session. Over ssh, use `Space`
-  (view in the terminal).
+  (the built-in viewer).
 - **Dates look different from what I expect.** Dates follow the UI language (see Settings). English uses the US month/day order with a 24-hour clock.

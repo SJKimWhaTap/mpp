@@ -21,7 +21,7 @@ use std::path::Path;
 
 /// First 8 KB has no NUL byte and is valid UTF-8 (a character cut at the
 /// end of the sample is allowed).
-pub(crate) fn looks_like_text(path: &Path) -> bool {
+pub fn looks_like_text(path: &Path) -> bool {
     // Only regular files: opening a FIFO or a device can block or act.
     if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
         return false;

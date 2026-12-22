@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.5"
+version = "0.1.6"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["SungJo Kim <sjkim@whatap.io>"]
@@ -31,3 +31,6 @@ tempfile = "3"
 proptest = "1"
 ratatui = "0.30.2"
 unicode-width = "0.2.3"
+# Viewer syntax highlighting: pure-Rust regex (fancy-regex), so static musl/Windows builds need no C.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy", "dump-load", "yaml-load"] }
+two-face = { version = "0.4.5", default-features = false, features = ["syntect-fancy"] }

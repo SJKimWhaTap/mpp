@@ -1,0 +1,135 @@
+%YAML 1.2
+---
+# SPDX-License-Identifier: Apache-2.0
+# VIRCA ActionPage (.page, .actdoc): Markdown + {%@ %} header, {% code %}, {%= value %}.
+# Hand port of ../virca-syntax-vscode/syntaxes/actionpage.tmLanguage.json (the single source): same scopes.
+# {% %} and {%= %} hold ActionBook (ActionBook.sublime-syntax); %} inside a string, text block or comment
+# does not close a tag. A ``` fence at line start and inline `code` are left raw; \{% is a literal {%.
+name: ActionPage
+file_extensions:
+  - page
+  - actdoc
+scope: text.html.markdown.actionpage
+
+contexts:
+  main:
+    - include: fenced-code
+    - include: template
+    - match: ^(#{1,6})\s+
+      captures:
+        1: punctuation.definition.heading.markdown.actionpage
+      push: heading
+    - match: ^\s*(>)\s?(\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\])?
+      captures:
+        1: punctuation.definition.quote.begin.markdown.actionpage
+        2: keyword.other.alert.markdown.actionpage
+      push: blockquote
+    - match: ^\s*(?:-{3,}|\*{3,}|_{3,})\s*$
+      scope: meta.separator.markdown.actionpage
+    - match: ^\s*([-*+]|\d+[.)])(?=\s)
+      captures:
+        1: punctuation.definition.list.begin.markdown.actionpage
+    - match: ^\s*(?=\|)
+      push: table-row
+    - include: inline
+
+  template:
+    - match: \\\{%
+      scope: constant.character.escape.actionpage
+    - match: \{%@
+      scope: punctuation.section.embedded.begin.directive.actionpage keyword.control.directive.actionpage
+      push: directive
+    - match: \{%=
+      scope: punctuation.section.embedded.begin.value.actionpage keyword.control.template.actionpage
+      push: value
+    - match: \{%
+      scope: punctuation.section.embedded.begin.code.actionpage keyword.control.template.actionpage
+      push: code
+
+  directive:
+    - meta_scope: meta.directive.actionpage
+    - match: '%\}'
+      scope: punctuation.section.embedded.end.directive.actionpage keyword.control.directive.actionpage
+      pop: true
+    - match: ^\s*//.*$
+      scope: comment.line.double-slash.actionpage
+    - match: (@[A-Za-z_][A-Za-z0-9_]*)\s*(=)\s*(.*?)\s*(?=%\}|$)
+      captures:
+        1: storage.type.annotation.actionpage
+        2: keyword.operator.assignment.actionpage
+        3: string.unquoted.directive-value.actionpage
+
+  value:
+    - meta_scope: meta.embedded.expression.actionpage
+    - meta_content_scope: source.actionbook.embedded.actionpage
+    - match: '%\}'
+      scope: punctuation.section.embedded.end.value.actionpage keyword.control.template.actionpage
+      pop: true
+    - include: page-code
+
+  code:
+    - meta_scope: meta.embedded.block.actionpage
+    - meta_content_scope: source.actionbook.embedded.actionpage
+    - match: '%\}'
+      scope: punctuation.section.embedded.end.code.actionpage keyword.control.template.actionpage
+      pop: true
+    - include: page-code
+
+  page-code:
+    # Page functions: page/functions.rs FUNCTIONS, print, and SERVER_FUNCTIONS (query) in page/mod.rs
+    - match: \b(table|chart|value|callout|fmt|md_escape|print|query)\b(?=\s*\()
+      scope: support.function.page.actionpage
+    # PAGE_report|ok|done|handoff|option|sleep|inspect|ai_ask|ai_struct natives do not exist in pages: plain calls
+    - match: \b(report|ok|done|handoff|option|sleep|inspect|ai_ask|ai_struct)\b(?=\s*\()
+      scope: entity.name.function.actionpage
+    - include: scope:source.actionbook
+
+  fenced-code:
+    - match: ^(```)\s*([\w-]*).*$\n?
+      captures:
+        0: punctuation.definition.markdown.actionpage
+        2: fenced_code.block.language.actionpage
+      push:
+        - meta_scope: markup.fenced_code.block.markdown.actionpage
+        - meta_content_scope: markup.raw.block.actionpage
+        - match: ^```.*$\n?
+          scope: punctuation.definition.markdown.actionpage
+          pop: true
+
+  heading:
+    - meta_scope: markup.heading.markdown.actionpage entity.name.section.markdown.actionpage
+    - match: $\n?
+      pop: true
+    - include: template
+    - include: inline
+
+  blockquote:
+    - meta_scope: markup.quote.markdown.actionpage
+    - match: $\n?
+      pop: true
+    - include: template
+    - include: inline
+
+  table-row:
+    - meta_scope: markup.table.markdown.actionpage
+    - match: $\n?
+      pop: true
+    - match: \|
+      scope: punctuation.separator.table.markdown.actionpage
+    - match: ':?-{3,}:?'
+      scope: punctuation.separator.table.markdown.actionpage
+    - include: template
+    - include: inline
+
+  inline:
+    - match: '`[^`]*`'
+      scope: markup.inline.raw.string.markdown.actionpage
+    - include: template
+    - match: (\*\*|__)(?=\S)(.+?)(?<=\S)\1
+      scope: markup.bold.markdown.actionpage
+    - match: (?<![*\w])(\*|_)(?=\S)([^*_]+?)(?<=\S)\1(?![*\w])
+      scope: markup.italic.markdown.actionpage
+    - match: (!?\[)([^\]]*)(\])(\()([^)\s]*)(?:\s+"[^"]*")?(\))
+      captures:
+        2: string.other.link.title.markdown.actionpage
+        5: markup.underline.link.markdown.actionpage

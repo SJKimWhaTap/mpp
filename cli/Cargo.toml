@@ -18,6 +18,8 @@ mpp-fs.workspace = true
 mpp-sys.workspace = true
 ratatui.workspace = true
 unicode-width.workspace = true
+syntect.workspace = true
+two-face.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]

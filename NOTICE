@@ -2,3 +2,11 @@ mpp
 Copyright 2026 held by the developer, SungJo Kim (sjkim@whatap.io)
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The viewer includes third-party software and data, listed with their licenses in THIRD-PARTY.md:
+syntect (MIT), two-face (MIT OR Apache-2.0) and the syntax grammars it packages from the bat project
+(MIT, BSD, Apache-2.0 and others), and the VIRCA syntax grammars:
+
+  VIRCA syntax highlighting for Sublime Text
+  Copyright (c) 2026 Whatap Global Inc. and contributors
+  Licensed under the Apache License 2.0.

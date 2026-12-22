@@ -56,7 +56,7 @@ jobs:
         run: |
           dir=mpp-${GITHUB_REF_NAME}-${{ matrix.name }}
           mkdir "$dir"
-          cp LICENSE NOTICE README.md "$dir"/
+          cp LICENSE NOTICE THIRD-PARTY.md README.md "$dir"/
           if [[ "${{ matrix.target }}" == *windows* ]]; then
             cp target/${{ matrix.target }}/release/mpp.exe "$dir"/
             7z a "$dir.zip" "$dir" >/dev/null

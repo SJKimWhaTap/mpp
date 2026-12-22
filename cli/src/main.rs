@@ -25,6 +25,7 @@
 
 mod find;
 mod format;
+mod highlight;
 mod i18n;
 mod keymap;
 mod keys;
@@ -34,6 +35,7 @@ mod state;
 #[cfg(test)]
 mod svg;
 mod tui;
+mod viewer;
 
 use std::io::{stdout, IsTerminal};
 use std::path::PathBuf;

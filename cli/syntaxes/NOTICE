@@ -1,0 +1,7 @@
+VIRCA syntax highlighting for Sublime Text
+Copyright (c) 2026 Whatap Global Inc. and contributors
+
+Licensed under the Apache License 2.0 (see LICENSE).
+
+ActionBook.sublime-syntax, ActionFlow.sublime-syntax and ActionPage.sublime-syntax are copied unchanged
+from virca-syntax-sublime. mpp uses them to color .book/.act, .flow and .page/.actdoc files in its viewer.

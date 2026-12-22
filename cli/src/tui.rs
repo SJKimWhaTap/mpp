@@ -159,6 +159,8 @@ pub struct App {
     input_scroll: usize,
     /// Hotkeys (defaults + the user's keys file).
     pub keymap: Keymap,
+    /// The built-in viewer, full screen while open.
+    pub viewer: Option<crate::viewer::Viewer>,
 }
 
 fn contains(r: Rect, x: u16, y: u16) -> bool {
@@ -241,6 +243,7 @@ impl App {
             input_note: None,
             input_scroll: 0,
             keymap: Keymap::default(),
+            viewer: None,
         }
     }
 
@@ -451,27 +454,20 @@ impl App {
         self.dialog = Some(Dialog::Alert { title: title.into(), body: body.into() });
     }
 
-    /// Space: text files go to the preferred editor (or `less`), everything
-    /// else to Quick Look (macOS) or the default app.
+    /// Space: text files go to the built-in viewer (or the editor chosen in
+    /// settings), everything else to Quick Look (macOS) or the default app.
     fn view(&mut self, path: &Path) {
-        let quoted = mpp_sys::shell::quote(&path.to_string_lossy());
-        if apps::is_text(path) {
-            if !mpp_sys::shell::safe_path(&path.to_string_lossy()) && !matches!(self.st.settings.editor, Some(Editor::App(_))) {
-                // cmd.exe would expand %…% in the name: open without a shell.
-                if let Err(e) = apps::edit_text_gui(path) {
-                    self.alert(tr("편집기로 열 수 없습니다", "Cannot open in the editor", "エディタで開けません", "无法用编辑器打开"), &e.to_string());
+        // macOS registers types for some source extensions (.ts as video,
+        // .book for an app): a file with a grammar that reads as text is text.
+        if apps::is_text(path) || (crate::highlight::knows(path) && mpp_sys::looks_like_text(path)) {
+            if self.st.settings.editor.is_none() {
+                match crate::viewer::Viewer::open(path) {
+                    Ok(v) => self.viewer = Some(v),
+                    Err(e) => self.alert(tr("볼 수 없습니다", "Cannot view", "表示できません", "无法查看"), &e.to_string()),
                 }
                 return;
             }
-            match self.st.settings.editor.clone() {
-                Some(Editor::Command(cmd)) => self.run_external = Some(settings::editor_command_line(&cmd, path)),
-                Some(Editor::App(app)) => {
-                    if let Err(e) = apps::open_with(&[path.to_path_buf()], &app) {
-                        self.alert(tr("편집기로 열 수 없습니다", "Cannot open in the editor", "エディタで開けません", "无法用编辑器打开"), &e.to_string());
-                    }
-                }
-                None => self.run_external = mpp_sys::shell::pager_line(&quoted),
-            }
+            self.edit(path);
         } else {
             match apps::preview(path) {
                 Ok(()) if apps::PREVIEWER == "Quick Look" => {
@@ -480,6 +476,32 @@ impl App {
                 Ok(()) => self.st.message = trf!("{} 기본 앱으로 여는 중", "Opening {} in its default app", "{} を既定のアプリで開いています", "正在用默认应用打开 {}", nfc(&display_name(path))),
                 Err(e) => self.alert(tr("볼 수 없습니다", "Cannot view", "表示できません", "无法查看"), &e.to_string()),
             }
+        }
+    }
+
+    /// Open a text file in the editor from settings, or else `$VISUAL`,
+    /// `$EDITOR`, vi (Notepad on Windows). `e` in the viewer comes here.
+    fn edit(&mut self, path: &Path) {
+        if !mpp_sys::shell::safe_path(&path.to_string_lossy()) && !matches!(self.st.settings.editor, Some(Editor::App(_))) {
+            // cmd.exe would expand %…% in the name: open without a shell.
+            if let Err(e) = apps::edit_text_gui(path) {
+                self.alert(tr("편집기로 열 수 없습니다", "Cannot open in the editor", "エディタで開けません", "无法用编辑器打开"), &e.to_string());
+            }
+            return;
+        }
+        match self.st.settings.editor.clone() {
+            Some(Editor::Command(cmd)) => self.run_external = Some(settings::editor_command_line(&cmd, path)),
+            Some(Editor::App(app)) => {
+                if let Err(e) = apps::open_with(&[path.to_path_buf()], &app) {
+                    self.alert(tr("편집기로 열 수 없습니다", "Cannot open in the editor", "エディタで開けません", "无法用编辑器打开"), &e.to_string());
+                }
+            }
+            None if cfg!(windows) => {
+                if let Err(e) = apps::edit_text_gui(path) {
+                    self.alert(tr("편집기로 열 수 없습니다", "Cannot open in the editor", "エディタで開けません", "无法用编辑器打开"), &e.to_string());
+                }
+            }
+            None => self.run_external = Some(settings::editor_command_line(&mpp_sys::shell::default_editor(), path)),
         }
     }
 
@@ -536,9 +558,7 @@ impl App {
         let editor = match &self.st.settings.editor {
             Some(Editor::App(p)) => apps::app_name(p),
             Some(Editor::Command(c)) => trf!("{c} (터미널)", "{c} (terminal)", "{c} (ターミナル)", "{c}（终端）"),
-            None if cfg!(target_os = "macos") => tr("없음 (less / Quick Look)", "none (less / Quick Look)", "なし (less / Quick Look)", "无（less / Quick Look）").to_string(),
-            None if cfg!(windows) => tr("없음 (메모장 / 기본 앱)", "none (Notepad / default app)", "なし (メモ帳 / 既定のアプリ)", "无（记事本 / 默认应用）").to_string(),
-            None => tr("없음 (less / 기본 앱)", "none (less / default app)", "なし (less / 既定のアプリ)", "无（less / 默认应用）").to_string(),
+            None => tr("없음 (내장 뷰어, 구문 색)", "none (built-in viewer, colored)", "なし (内蔵ビューア、色分け)", "无（内置查看器，语法着色）").to_string(),
         };
         let mut items = vec![MenuItem::new(tr("언어", "Language", "言語", "语言"), MenuAction::None)];
         for l in Lang::ALL {
@@ -676,6 +696,16 @@ impl App {
     /// Run the file under the cursor in this terminal, in its folder (the
     /// working directory follows the active pane). Only programs: an
     /// executable file on macOS / Linux; .exe .com .bat .cmd .ps1 on Windows.
+    /// `e` / F4: the file under the cursor in the editor.
+    fn edit_cursor(&mut self) {
+        let Some(e) = self.st.pane().cursor_entry().filter(|e| !e.is_parent()).cloned() else { return };
+        if e.is_dir() {
+            self.st.message = trf!("{}: 폴더는 편집할 수 없습니다", "{}: a folder cannot be edited", "{}: フォルダは編集できません", "{}：文件夹无法编辑", nfc(&e.name));
+        } else {
+            self.edit(&e.path);
+        }
+    }
+
     /// `~`: the active pane goes to the home folder, cursor on the folder
     /// it came from when that is directly inside home.
     fn go_home(&mut self) {
@@ -792,6 +822,17 @@ impl App {
             self.splash_until = None;
             return;
         }
+        if let Some(v) = self.viewer.as_mut() {
+            match v.key(ev) {
+                crate::viewer::Outcome::Stay => {}
+                crate::viewer::Outcome::Close => self.viewer = None,
+                crate::viewer::Outcome::Edit => {
+                    let p = v.path.clone();
+                    self.edit(&p);
+                }
+            }
+            return;
+        }
         if self.dialog.is_some() {
             self.dialog_key(ev);
         } else if self.st.input.is_some() {
@@ -804,6 +845,7 @@ impl App {
                 Some(Action::EmptyTrash) => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
                 Some(Action::Run) => self.run_cursor(),
                 Some(Action::Home) => self.go_home(),
+                Some(Action::Edit) => self.edit_cursor(),
                 Some(Action::Input(_)) | None => {}
             }
         }
@@ -1006,6 +1048,14 @@ impl App {
     // ----- mouse -------------------------------------------------------------
 
     pub fn on_mouse(&mut self, ev: MouseEvent) {
+        if let Some(v) = self.viewer.as_mut() {
+            match ev.kind {
+                MouseEventKind::ScrollDown => v.wheel(true),
+                MouseEventKind::ScrollUp => v.wheel(false),
+                _ => {}
+            }
+            return;
+        }
         let (x, y) = (ev.column, ev.row);
         let down = |b| matches!(ev.kind, MouseEventKind::Down(bb) if bb == b);
         if self.splash_visible() {
@@ -1154,6 +1204,10 @@ impl App {
     pub fn draw(&mut self, f: &mut Frame) {
         self.hits = Hits::default();
         let area = f.area();
+        if let Some(v) = self.viewer.as_mut() {
+            v.draw(f, area);
+            return;
+        }
         let [main, info, status, bar] =
             Layout::vertical([Constraint::Min(3), Constraint::Length(1), Constraint::Length(1), Constraint::Length(1)]).areas(area);
         if self.st.one_pane {
@@ -2148,6 +2202,33 @@ mod tests {
     }
 
     #[test]
+    fn space_opens_the_built_in_viewer() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (t, mut a) = app();
+        a.st.settings.editor = None;
+        let dl = t.path().join("다운로드");
+        fs::write(dl.join("app.yaml"), "name: demo\nport: 8080\n").unwrap();
+        a.st.reload_all();
+        let r = (0..a.st.pane().len()).find(|&i| a.st.pane().entry(i).unwrap().name == "app.yaml").unwrap();
+        a.st.set_cursor(a.st.active, r);
+        key(&mut a, TK::Char(' '));
+        assert!(a.viewer.is_some());
+        let s = render_at(&mut a, 80, 10);
+        assert!(s.lines().next().unwrap().contains("YAML"), "{s}");
+        assert!(s.contains("1 name: demo"), "{s}");
+        // Keys go to the viewer (j scrolls, it does not move the list), q closes it.
+        key(&mut a, TK::Char('q'));
+        assert!(a.viewer.is_none());
+        // e edits straight from the list: the editor from settings runs in the terminal.
+        a.st.settings.editor = Some(Editor::Command("myedit".into()));
+        key(&mut a, TK::Char('e'));
+        let line = a.run_external.take().unwrap();
+        assert!(line.starts_with("myedit ") && line.contains("app.yaml"), "{line}");
+        let s = render_at(&mut a, 80, 10);
+        assert!(s.contains("app.yaml"), "{s}");
+    }
+
+    #[test]
     #[cfg(unix)]
     fn x_runs_executables_only() {
         use std::os::unix::fs::PermissionsExt;
@@ -2825,6 +2906,28 @@ mod tests {
         let mut a = fresh();
         key(&mut a, TK::Char('?'));
         shot(&mut a, "help", w, 30);
+
+        // The built-in viewer: an ActionBook and a Java file, colored.
+        let checks = home.join("checks");
+        let _ = fs::remove_dir_all(&checks);
+        fs::create_dir_all(&checks).unwrap();
+        let book = checks.join("disk-check.book");
+        fs::write(
+            &book,
+            "/**\n * @name        = disk-check\n * @description = Disk usage of one path; warn above a limit.\n * @param       = path: string, optional, \"Path to check (default /)\"\n */\nimport os_basic;\n\nACTION \"disk check\" {\n  STEP \"usage\" (lock = \"disk\", timeout = 20) {\n    let path = param(\"path\", \"/\");\n    let used = disk_used_pct(path);   // from os_basic\n    if used >= 90 {\n      warn(\"disk almost full: \" + str(used) + \"%\");\n      report(\"disk\", { path: path, used: used, level: \"warn\" });\n    } else {\n      ok(\"disk fine\");\n    }\n  }\n  ROLLBACK {\n    log(\"nothing to undo\");\n  }\n}\n",
+        )
+        .unwrap();
+        let mut a = fresh();
+        a.viewer = Some(crate::viewer::Viewer::open(&book).unwrap());
+        shot(&mut a, "viewer", w, h);
+        let java = checks.join("Retry.java");
+        fs::write(
+            &java,
+            "package io.example.ops;\n\nimport java.time.Duration;\n\n/** Retries a call with a growing delay. */\npublic final class Retry {\n    private static final int MAX = 5;\n\n    @FunctionalInterface\n    public interface Call<T> { T run() throws Exception; }\n\n    public static <T> T withBackoff(Call<T> call) throws Exception {\n        Duration wait = Duration.ofMillis(200);\n        for (int i = 1; ; i++) {\n            try {\n                return call.run();\n            } catch (Exception e) {\n                if (i == MAX) throw e;   // give up\n                Thread.sleep(wait.toMillis());\n                wait = wait.multipliedBy(2);\n            }\n        }\n    }\n}\n",
+        )
+        .unwrap();
+        a.viewer = Some(crate::viewer::Viewer::open(&java).unwrap());
+        shot(&mut a, "viewer-java", w, h);
 
         // Settings, then the same screen in other languages.
         let mut a = fresh();

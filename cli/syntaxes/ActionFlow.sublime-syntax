@@ -1,0 +1,102 @@
+%YAML 1.2
+---
+# SPDX-License-Identifier: Apache-2.0
+# VIRCA ActionFlow (.flow): the ActionBook language with FLOW_NATIVES added and FLOW_EXCLUDED removed.
+# Hand port of ../virca-syntax-vscode/syntaxes/actionflow.tmLanguage.json (the single source): same scopes.
+name: ActionFlow
+file_extensions:
+  - flow
+scope: source.actionflow
+
+contexts:
+  main:
+    # Header doc comment /** @name = ... */, before the plain /*
+    - match: /\*\*
+      push: doc_comment
+    - match: //.*$
+      scope: comment.line.double-slash.actionflow
+    - match: /\*
+      push: block_comment
+
+    # Text block """...""" (multi-line), before the one-line string
+    - match: '"""'
+      push: text_block
+    - match: '"'
+      push: string
+
+    - match: \b\d+(\.\d+)?\b
+      scope: constant.numeric.actionflow
+
+    # STEP "title" (lock = ..., wait = ..., nowait = ..., timeout = ...)
+    - match: ([(,])\s*(lock|wait|nowait|timeout)\b(?=\s*=(?!=))
+      captures:
+        1: punctuation.actionflow
+        2: variable.parameter.step-option.actionflow
+
+    # ACTION / STEP / ROLLBACK in any case
+    - match: (?i)\b(action|step|rollback)\b
+      scope: keyword.control.block.actionflow
+    - match: \b(if|else|for|in|break)\b
+      scope: keyword.control.actionflow
+    - match: \bimport\b
+      scope: keyword.other.import.actionflow
+    - match: \blet\b
+      scope: storage.type.actionflow
+    - match: \b(this|parent)\b
+      scope: variable.language.actionflow
+    - match: \b(true|false)\b
+      scope: constant.language.boolean.actionflow
+    - match: \bnull\b
+      scope: constant.language.null.actionflow
+
+    # Builtin (native) functions; functions from imported YAML function files are plain calls
+    - match: \b(log|info|warn|fatal|report|ok|done|fail|option|sleep|len|str|num|is_none|is_null|is_bool|is_number|is_string|is_array|is_struct|type|first|last|param|has_param|params|meta|arr_contains|arr_find|arr_find_last|arr_filter|arr_count|arr_index|arr_add|arr_add_all|arr_remove|arr_sort|arr_reverse|arr_unique|arr_where|arr_find_where|arr_pluck|arr_slice|arr_group|arr_max|arr_min|arr_copy|arr_deep_copy|str_contains|str_starts_with|str_ends_with|str_index_of|str_replace|str_replace_all|str_split|str_join|str_trim|str_lower|str_upper|str_substr|str_match|abs|min|max|round|ceil|floor|clamp|avg|sum|pct|now|now_sec|format_time|elapsed|json_parse|json_str|json_pretty|json_get|ai_ask|ai_struct|yaml_parse|yaml_str|properties_parse|properties_str|xml_parse|xml_str|xml_get|has_key|get|set|merge|keys|values|struct_get|struct_has|struct_keys|struct_values|struct_set|struct_del|struct_merge|struct_copy|struct_deep_copy|book_start|book_wait|book_run|book_status|book_cancel)\b(?=\s*\()
+      scope: support.function.builtin.actionflow
+
+    - match: \b([a-zA-Z_][a-zA-Z0-9_]*)\s*(?=\()
+      captures:
+        1: entity.name.function.actionflow
+
+    - match: (==|!=|<=|>=|<|>)
+      scope: keyword.operator.comparison.actionflow
+    - match: (&&|\|\||!)
+      scope: keyword.operator.logical.actionflow
+    - match: (\?|:)
+      scope: keyword.operator.ternary.actionflow
+    - match: (\+|-|\*|/|%)
+      scope: keyword.operator.arithmetic.actionflow
+    - match: (=)
+      scope: keyword.operator.assignment.actionflow
+    - match: '[{}()\[\];,.]'
+      scope: punctuation.actionflow
+    - match: \b[a-zA-Z_][a-zA-Z0-9_]*\b
+      scope: variable.other.actionflow
+
+  doc_comment:
+    - meta_scope: comment.block.documentation.actionflow
+    - match: '@\w+'
+      scope: keyword.other.documentation.actionflow
+    - match: \*/
+      pop: true
+
+  block_comment:
+    - meta_scope: comment.block.actionflow
+    - match: \*/
+      pop: true
+
+  text_block:
+    - meta_scope: string.quoted.triple.actionflow
+    - match: \\.
+      scope: constant.character.escape.actionflow
+    - match: '"""'
+      pop: true
+
+  string:
+    - meta_scope: string.quoted.double.actionflow
+    - match: \\.
+      scope: constant.character.escape.actionflow
+    - match: '"'
+      pop: true
+    # A string does not cross a line
+    - match: $\n?
+      pop: true
