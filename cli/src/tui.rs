@@ -564,13 +564,14 @@ impl App {
         ));
         let cols = self.st.settings.columns;
         for name in cols.order {
-            if name == "owner" && !mpp_sys::users::SHOW_OWNER {
+            if matches!(name, "owner" | "group") && !mpp_sys::users::SHOW_OWNER {
                 continue;
             }
             let label = match name {
                 "size" => tr("크기", "Size", "サイズ", "大小"),
                 "date" => tr("수정일", "Modified", "更新日", "修改日期"),
                 "mode" => tr("권한", "Mode", "権限", "权限"),
+                "group" => tr("그룹", "Group", "グループ", "组"),
                 _ => tr("소유자", "Owner", "所有者", "所有者"),
             };
             let col = Col::from_name(name);
@@ -675,6 +676,17 @@ impl App {
     /// Run the file under the cursor in this terminal, in its folder (the
     /// working directory follows the active pane). Only programs: an
     /// executable file on macOS / Linux; .exe .com .bat .cmd .ps1 on Windows.
+    /// `~`: the active pane goes to the home folder, cursor on the folder
+    /// it came from when that is directly inside home.
+    fn go_home(&mut self) {
+        let Some(home) = mpp_sys::dirs::home_dir() else { return };
+        let pane = self.st.active;
+        let here = self.st.pane().dir().to_path_buf();
+        let from = here.strip_prefix(&home).ok().and_then(|r| r.components().next()).map(|c| c.as_os_str().to_string_lossy().into_owned());
+        let fx = self.st.open_location(pane, &home, from.as_deref());
+        self.apply(fx);
+    }
+
     fn run_cursor(&mut self) {
         let Some(e) = self.st.pane().cursor_entry().cloned() else { return };
         let name = nfc(&e.name);
@@ -791,6 +803,7 @@ impl App {
                 Some(Action::Settings) => self.settings_menu(),
                 Some(Action::EmptyTrash) => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
                 Some(Action::Run) => self.run_cursor(),
+                Some(Action::Home) => self.go_home(),
                 Some(Action::Input(_)) | None => {}
             }
         }
@@ -1278,6 +1291,10 @@ impl App {
                         let st = if plain && other { Style::new().fg(Color::Yellow) } else if plain { Style::new().fg(Color::DarkGray) } else { style.remove_modifier(Modifier::BOLD) };
                         (fit(&mpp_sys::users::user_name(e.uid), OWNER_W), st)
                     }
+                    Col::Group => {
+                        let st = if plain { Style::new().fg(Color::DarkGray) } else { style.remove_modifier(Modifier::BOLD) };
+                        (fit(&mpp_sys::users::group_name(e.gid), OWNER_W), st)
+                    }
                 };
                 spans.push(Span::styled(" ", style));
                 spans.push(Span::styled(text, st));
@@ -1653,13 +1670,14 @@ const NAME_FLOOR: usize = 12;
 const NAME_CAP: usize = 32;
 const OWNER_W: usize = 8;
 
-/// Optional list columns, in the order they are added as width allows.
+/// Optional list columns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Col {
     Size,
     Date,
     Mode,
     Owner,
+    Group,
 }
 
 impl Col {
@@ -1669,6 +1687,7 @@ impl Col {
             "size" => Col::Size,
             "date" => Col::Date,
             "mode" => Col::Mode,
+            "group" => Col::Group,
             _ => Col::Owner,
         }
     }
@@ -1678,7 +1697,7 @@ impl Col {
             Col::Size => 8,
             Col::Date => crate::format::date_width(),
             Col::Mode => 10,
-            Col::Owner => OWNER_W,
+            Col::Owner | Col::Group => OWNER_W,
         }
     }
 
@@ -1690,6 +1709,7 @@ impl Col {
             Col::Date => fit(tr("수정일", "Modified", "更新日", "修改日期"), crate::format::date_width()),
             Col::Mode => fit(tr("권한", "Mode", "権限", "权限"), 10),
             Col::Owner => fit(tr("소유자", "Owner", "所有者", "所有者"), OWNER_W),
+            Col::Group => fit(tr("그룹", "Group", "グループ", "组"), OWNER_W),
         }
     }
 }
@@ -1722,8 +1742,10 @@ fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Ve
     let min = longest.clamp(NAME_FLOOR, NAME_CAP);
     let mut on = Vec::new();
     let mut used = 2;
-    for c in wanted.order.map(Col::from_name) {
-        if c == Col::Owner && !mpp_sys::users::SHOW_OWNER {
+    // Which columns fit is decided in mpp's priority (size and date first);
+    // they are then drawn in the order from settings (ls -l by default).
+    for c in crate::settings::Columns::NAMES.map(Col::from_name) {
+        if matches!(c, Col::Owner | Col::Group) && !mpp_sys::users::SHOW_OWNER {
             continue;
         }
         let want = match c {
@@ -1731,6 +1753,7 @@ fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Ve
             Col::Date => wanted.date,
             Col::Mode => wanted.mode,
             Col::Owner => wanted.owner,
+            Col::Group => wanted.group,
         };
         if !want {
             continue;
@@ -1742,6 +1765,7 @@ fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Ve
             break;
         }
     }
+    on.sort_by_key(|c| wanted.order.iter().position(|n| Col::from_name(n) == *c));
     on
 }
 
@@ -2095,22 +2119,24 @@ mod tests {
         crate::i18n::set_lang(crate::i18n::Lang::En);
         let (_t, mut a) = app();
         key(&mut a, TK::Char('s'));
-        // Select "Size" (the first column) and move it down twice.
+        // The default is the ls -l order. Select "Mode" (the first column)
+        // and move it down twice.
+        assert_eq!(a.st.settings.columns.order, ["mode", "owner", "group", "size", "date"]);
         if let Some(Dialog::Menu { items, sel, .. }) = &mut a.dialog {
-            *sel = items.iter().position(|i| matches!(i.action, MenuAction::ToggleColumn("size"))).unwrap();
+            *sel = items.iter().position(|i| matches!(i.action, MenuAction::ToggleColumn("mode"))).unwrap();
         }
         let shift = |a: &mut App, code| a.on_key(KeyEvent::new(code, KeyModifiers::SHIFT));
         shift(&mut a, TK::Down);
         shift(&mut a, TK::Down);
-        assert_eq!(a.st.settings.columns.order, ["date", "mode", "size", "owner"]);
+        assert_eq!(a.st.settings.columns.order, ["owner", "group", "mode", "size", "date"]);
         // The selection followed the moved column.
         let Some(Dialog::Menu { items, sel, .. }) = &a.dialog else { panic!() };
-        assert!(matches!(items[*sel].action, MenuAction::ToggleColumn("size")));
+        assert!(matches!(items[*sel].action, MenuAction::ToggleColumn("mode")));
         // ⇧↑ at the top of the list, or on a non-column row, does nothing.
         shift(&mut a, TK::Up);
         shift(&mut a, TK::Up);
         shift(&mut a, TK::Up);
-        assert_eq!(a.st.settings.columns.order, ["size", "date", "mode", "owner"]);
+        assert_eq!(a.st.settings.columns.order, ["mode", "owner", "group", "size", "date"]);
         // Columns are drawn in the new order.
         let mut b = crate::settings::Columns::default();
         b.swap("size", "date");
@@ -2608,22 +2634,26 @@ mod tests {
     fn mode_and_owner_columns_only_when_wide() {
         crate::i18n::set_lang(crate::i18n::Lang::Ko);
         let all = crate::settings::Columns::default();
-        let every = if mpp_sys::users::SHOW_OWNER { vec![Col::Size, Col::Date, Col::Mode, Col::Owner] } else { vec![Col::Size, Col::Date, Col::Mode] };
-        // Name 20 cells: 2 + 20 + size 9 + date 12 + mode 11 + owner 9.
+        // Drawn in ls -l order, but picked by priority: size and date first,
+        // then mode, owner, group.
+        let four = if mpp_sys::users::SHOW_OWNER { vec![Col::Mode, Col::Owner, Col::Size, Col::Date] } else { vec![Col::Mode, Col::Size, Col::Date] };
+        let every = if mpp_sys::users::SHOW_OWNER { vec![Col::Mode, Col::Owner, Col::Group, Col::Size, Col::Date] } else { vec![Col::Mode, Col::Size, Col::Date] };
+        // Name 20 cells: 2 + 20 + size 9 + date 12 + mode 11 + owner 9 + group 9.
         assert_eq!(columns_for(30, all, 20), vec![]);
         assert_eq!(columns_for(43, all, 20), vec![Col::Size, Col::Date]);
-        assert_eq!(columns_for(54, all, 20), vec![Col::Size, Col::Date, Col::Mode]);
-        assert_eq!(columns_for(63, all, 20), every);
-        // Short names leave room for every column in a ~60-cell pane; the
-        // name never shrinks below NAME_FLOOR.
-        assert_eq!(columns_for(60, all, 5), every);
+        assert_eq!(columns_for(54, all, 20), vec![Col::Mode, Col::Size, Col::Date]);
+        assert_eq!(columns_for(63, all, 20), four);
+        assert_eq!(columns_for(72, all, 20), every);
+        // Short names leave room for all but the group in a ~60-cell pane;
+        // the name never shrinks below NAME_FLOOR.
+        assert_eq!(columns_for(60, all, 5), four);
         assert_eq!(columns_for(60, all, 5), columns_for(60, all, NAME_FLOOR));
         // A very long name does not hold back columns past NAME_CAP.
         assert_eq!(columns_for(120, all, 200), every);
         // Columns turned off in settings are skipped; the rest still fit by width.
         let no_size_mode = crate::settings::Columns { size: false, mode: false, ..all };
         assert_eq!(columns_for(40, no_size_mode, 20), vec![Col::Date]);
-        let owner = if mpp_sys::users::SHOW_OWNER { vec![Col::Date, Col::Owner] } else { vec![Col::Date] };
+        let owner = if mpp_sys::users::SHOW_OWNER { vec![Col::Owner, Col::Group, Col::Date] } else { vec![Col::Date] };
         assert_eq!(columns_for(90, no_size_mode, 20), owner);
         let (_t, mut a) = app();
         let me = mpp_sys::users::user_name(mpp_sys::users::current_uid());
@@ -2638,9 +2668,10 @@ mod tests {
         assert!(s.contains("권한"), "{s}");
         let info: Vec<&str> = s.lines().filter(|l| l.contains(&format!("  {mode}"))).collect();
         assert!(!info.is_empty(), "{s}");
-        let info: Vec<&str> = info.into_iter().filter(|l| l.contains(std::path::MAIN_SEPARATOR)).collect();
-        assert_eq!(info.len(), 1, "{s}");
+        // The info line, not the folder's list row (which also shows the mode).
         let sep = std::path::MAIN_SEPARATOR;
+        let info: Vec<&str> = info.into_iter().filter(|l| l.contains(&format!("{sep}이전 자료{sep}"))).collect();
+        assert_eq!(info.len(), 1, "{s}");
         let owner = if mpp_sys::users::SHOW_OWNER { format!(" {me} ") } else { "  ".into() };
         assert!(info[0].contains(&format!("{sep}이전 자료{sep}  {mode}{owner}")), "{s}");
         // Wide enough: the whole path, from the root.

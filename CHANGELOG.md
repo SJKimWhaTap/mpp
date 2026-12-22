@@ -5,6 +5,18 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+### Added
+- `~` goes to the home folder.
+- A Group column next to Owner, on by default; turn it off or move it in settings like the others.
+
+### Changed
+- Columns are drawn in `ls -l` order by default (mode, owner, group, size, date). Which columns fit a narrow pane is
+  still decided by size, date, mode, owner, group. A saved custom order is kept.
+- Linux uses the same Trash keys as macOS (`⌫` first, `d`, `⌥⌫`): it is often reached over ssh from a Mac keyboard,
+  which has no Del. Windows keeps `Del` first.
+
 ## [0.1.4] - 2026-12-22
 
 ### Added

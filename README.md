@@ -29,7 +29,7 @@ mpp is an independent implementation and is not affiliated with MDIR.
 - Open with the default app (`Enter`), choose another app and set it as the default (`o`),
   view text in your editor or `less` and everything else in Quick Look / the default app (`Space`).
 - Full path at the top of each pane — click it to edit, copy or paste a path.
-- Info line with permissions, owner, group, exact size and time; size, date, mode and owner columns as room allows (choose them in settings).
+- Info line with permissions, owner, group, exact size and time; size, date, mode, owner and group columns as room allows (choose them in settings).
 - Mouse: click, double-click, `⇧`-click ranges, right-click menu, wheel, clickable shortcut bar.
 - English (default), Korean, Japanese and Chinese UI, with dates in each language's format. Keys keep working with the Korean input source on (ㅡ = M, ㅊ = C, …),
   and decomposed (NFD) Hangul file names are shown composed.
@@ -69,7 +69,7 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 
 ### One pane with details
 
-`1` shows one wide pane with permission and owner columns (`2` brings back two panes).
+`1` shows one wide pane with permission, owner and group columns (`2` brings back two panes).
 `/` filters the current folder as you type; `.` shows hidden files.
 
 ![One pane with permission and owner columns](docs/images/one-pane.svg)
@@ -77,7 +77,7 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 ### Settings and languages
 
 `s` opens settings: the language, dates as *date and time* or *time ago* (`5d4h`), which columns to show and in what order
-(size, modified, mode, owner), the viewer used by `Space` (your editor, `less` or the default app),
+(size, modified, mode, owner, group), the viewer used by `Space` (your editor, `less` or the default app),
 **Empty Trash…**, and **Edit keys…** to change any hotkey.
 
 ![Settings](docs/images/settings.svg)
@@ -117,15 +117,16 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 |---|---|
 | ↑ ↓ · ⇧↑ ⇧↓ · PgUp PgDn · Home End | move (⇧: 5 rows) |
 | ←, → | parent folder, into folder |
+| ~ | home folder |
 | Enter, o, x | open, open with, run the file in the terminal |
 | Space | view |
 | Tab, 1 / 2 | switch pane, one / two panes |
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |
 | C V R N (F5 F6 F2 F7) | copy, move, rename, new folder |
-| Del, Backspace, d (F8) · Mac: delete (⌫), d, ⌥⌫ | Trash (asks first) |
+| ⌫ (Mac delete), d, ⌥⌫, Del (F8) | Trash (asks first) |
 | u (Ctrl-Z) | undo |
-| ⇧Del · Mac: ⌥⇧⌫ | empty the Trash (asks first) |
+| ⌥⇧⌫, ⇧Del | empty the Trash (asks first) |
 | . , Ctrl-R, y | hidden files, refresh, copy path |
 | s, ? (F1), q (F10) | settings, help, quit |
 
@@ -203,7 +204,7 @@ One repository and one workspace: the UI and core are shared, and everything OS-
 | Open / Open With | Launch Services | `xdg-open`, `.desktop` files, `xdg-mime` | shell, system "Open with" |
 | Space on non-text | Quick Look | default app | default app |
 | Clipboard | pbcopy | wl-copy / xclip / xsel, else OSC 52 | Win32 clipboard |
-| Owner columns | yes | yes | not shown |
+| Owner and group columns | yes | yes | not shown |
 
 On Linux without a desktop session (ssh, console), opening files in GUI apps is not available;
 viewing text, copying paths (through OSC 52) and all file operations work.

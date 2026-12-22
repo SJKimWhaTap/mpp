@@ -21,8 +21,9 @@ Quit with `q` (or F10, Ctrl-Q, Ctrl-C). Both folders are restored next time.
 ## The screen
 
 - Each pane shows its **full path** on top (blue in the active pane; click it to edit). `Tab` switches panes.
-- The name column takes what the folder's longest name needs; size, date, permission and owner columns fill the rest,
-  in that order, as far as they fit. The **info line** below the panes shows everything about the cursor row.
+- The name column takes what the folder's longest name needs; the other columns fill the rest as far as they fit, picked
+  in this order: size, date, permission, owner, group. They are drawn as `ls -l` draws them: permission, owner, group,
+  size, date. The **info line** below the panes shows everything about the cursor row.
 - Folders end in `/`, links in `@`; the cursor is the blue row, checks are orange ✓.
 - The date column shows the time for items from this year and the year for older ones; dates with a year are a shade grayer, so recent items stand out.
 - mpp's working directory follows the active pane: switching panes or folders changes it, so commands started from
@@ -46,6 +47,7 @@ Every confirmation shows the names and the count before anything happens.
 | `↑` `↓` / `⇧↑` `⇧↓` | one row / five rows |
 | `PgUp` `PgDn` `Home` `End` | page, top, bottom |
 | `→` / `←` | into the folder / parent (cursor on the folder you left) |
+| `~` | home folder |
 | `Enter` | enter a folder, open a file with its default app |
 | `Tab` | switch pane |
 | `1` / `2` | one pane / two panes |
@@ -67,9 +69,9 @@ Every confirmation shows the names and the count before anything happens.
 | `V` (F6) | move to the other pane |
 | `R` (F2) | rename |
 | `N` (F7) | new folder |
-| `Del`, `Backspace`, `d` (F8); on a Mac `delete` (⌫), `d`, `⌥⌫`, `⌘⌫` | move to Trash (asks first) |
+| `⌫` (Backspace, the Mac `delete` key), `d`, `⌥⌫`, `⌘⌫`, `Del` (F8); on Windows `Del` first | move to Trash (asks first) |
 | `u`, `Ctrl-Z` | undo |
-| `⇧Del`; on a Mac `⌥⇧⌫`, `⌘⇧⌫` (`⇧⌫` where the terminal tells Shift apart) | empty the Trash (asks first, Cancel preselected) |
+| `⌥⇧⌫`, `⌘⇧⌫`, `⇧Del` (`⇧⌫` where the terminal tells Shift apart); on Windows `⇧Del` | empty the Trash (asks first, Cancel preselected) |
 | `y` | copy path to the clipboard |
 
 - Copy and move are **always confirmed**; name clashes are counted and you choose to skip or keep both.
@@ -77,7 +79,7 @@ Every confirmation shows the names and the count before anything happens.
   and an item that changed since you confirmed is skipped.
 - **There is no permanent delete key.** Deleting always means the Trash.
 - A Mac keyboard has no Del key: its `delete` key arrives as Backspace, which moves to the Trash like Del (`←` is the
-  parent folder). `⌘⌫` works in terminals that pass ⌘ through (kitty keyboard protocol).
+  parent folder). This is the same on Linux, which is often used over ssh from a Mac, so the bar shows `⌫` there too. `⌘⌫` works in terminals that pass ⌘ through (kitty keyboard protocol).
 - **Empty Trash** (`⇧Del` / `⌥⇧⌫`, the right-click menu or settings) deletes everything in the Trash for good, after a
   confirmation where Cancel is preselected. On macOS it goes through Finder (the first time, macOS asks whether your
   terminal may control Finder); on Linux it empties the home Trash and the Trash folders on mounted drives; on
@@ -134,8 +136,9 @@ Without one, text opens in `less` (Notepad on Windows).
 
 - **Dates**: *Date and time* (above) or *Time ago*: how long since the change, compact, in the two largest units
   (`42s`, `3m20s`, `5d4h`, `1mo10d`, `2y3mo`; y = 365 days, mo = 30 days). The info line always shows the exact time.
-- **Columns**: turn Size, Modified, Mode and Owner on or off (`Space`), and move the selected one up or down with
-  `⇧↑` / `⇧↓`: the order is their order on screen, left to right, and their priority when space is short.
+- **Columns**: turn Size, Modified, Mode, Owner and Group on or off (`Space`), and move the selected one up or down with
+  `⇧↑` / `⇧↓`: the order is their order on screen, left to right (`ls -l` order by default). When space is short they
+  are still dropped from the end of size, date, mode, owner, group.
   The name is always shown first. A column that is on appears
   when there is room next to the folder's longest name (at least 12, at most 32 cells for names); one that has no
   room in either pane is marked *(no room)* in this menu.

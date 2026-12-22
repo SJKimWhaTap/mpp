@@ -38,17 +38,21 @@ pub struct Columns {
     pub date: bool,
     pub mode: bool,
     pub owner: bool,
-    pub order: [&'static str; 4],
+    pub group: bool,
+    pub order: [&'static str; 5],
 }
 
 impl Default for Columns {
     fn default() -> Self {
-        Columns { size: true, date: true, mode: true, owner: true, order: Columns::NAMES }
+        Columns { size: true, date: true, mode: true, owner: true, group: true, order: Columns::LS_ORDER }
     }
 }
 
 impl Columns {
-    pub const NAMES: [&'static str; 4] = ["size", "date", "mode", "owner"];
+    /// Every column, in the priority they get when the pane is narrow.
+    pub const NAMES: [&'static str; 5] = ["size", "date", "mode", "owner", "group"];
+    /// The default drawing order: as `ls -l` (mode, owner, group, size, date).
+    pub const LS_ORDER: [&'static str; 5] = ["mode", "owner", "group", "size", "date"];
 
     pub fn get(&self, name: &str) -> bool {
         match name {
@@ -56,6 +60,7 @@ impl Columns {
             "date" => self.date,
             "mode" => self.mode,
             "owner" => self.owner,
+            "group" => self.group,
             _ => false,
         }
     }
@@ -68,7 +73,7 @@ impl Columns {
 
     /// An order from the settings file: known names once each, in that
     /// order, then any missing ones in the default order.
-    fn parse_order(v: &str) -> [&'static str; 4] {
+    fn parse_order(v: &str) -> [&'static str; 5] {
         let mut order: Vec<&'static str> = Vec::new();
         for w in v.split(',').map(str::trim) {
             if let Some(n) = Columns::NAMES.into_iter().find(|n| *n == w) {
@@ -82,7 +87,7 @@ impl Columns {
                 order.push(n);
             }
         }
-        [order[0], order[1], order[2], order[3]]
+        [order[0], order[1], order[2], order[3], order[4]]
     }
 
     pub fn toggle(&mut self, name: &str) {
@@ -91,6 +96,7 @@ impl Columns {
             "date" => self.date = !self.date,
             "mode" => self.mode = !self.mode,
             "owner" => self.owner = !self.owner,
+            "group" => self.group = !self.group,
             _ => {}
         }
     }
@@ -122,7 +128,7 @@ impl Settings {
                 "dates" => s.relative_dates = v.trim() == "relative",
                 "columns" => {
                     let on: Vec<&str> = v.split(',').map(str::trim).collect();
-                    s.columns = Columns { size: on.contains(&"size"), date: on.contains(&"date"), mode: on.contains(&"mode"), owner: on.contains(&"owner"), ..s.columns };
+                    s.columns = Columns { size: on.contains(&"size"), date: on.contains(&"date"), mode: on.contains(&"mode"), owner: on.contains(&"owner"), group: on.contains(&"group"), ..s.columns };
                 }
                 "column_order" => s.columns.order = Columns::parse_order(v),
                 _ => {}
@@ -146,7 +152,7 @@ impl Settings {
         }
         let d = Columns::default();
         let c = self.columns;
-        if (c.size, c.date, c.mode, c.owner) != (d.size, d.date, d.mode, d.owner) {
+        if (c.size, c.date, c.mode, c.owner, c.group) != (d.size, d.date, d.mode, d.owner, d.group) {
             let on: Vec<&str> = Columns::NAMES.into_iter().filter(|n| c.get(n)).collect();
             out += &format!("columns={}\n", on.join(","));
         }
@@ -196,16 +202,16 @@ mod tests {
         assert_eq!(Settings::parse(&a.render()), a);
         // Dates and columns; an old file without them keeps the defaults.
         let c = Settings { relative_dates: true, columns: Columns { size: true, date: false, mode: true, owner: false, ..Columns::default() }, ..Default::default() };
-        assert_eq!(c.render(), "dates=relative\ncolumns=size,mode\n");
+        assert_eq!(c.render(), "dates=relative\ncolumns=size,mode,group\n");
         assert_eq!(Settings::parse(&c.render()), c);
         assert_eq!(Settings::parse("lang=ko\n").columns, Columns::default());
-        assert_eq!(Settings::parse("columns=\n").columns, Columns { size: false, date: false, mode: false, owner: false, ..Columns::default() });
+        assert_eq!(Settings::parse("columns=\n").columns, Columns { size: false, date: false, mode: false, owner: false, group: false, ..Columns::default() });
         // Order: saved only when changed; unknown or repeated names are ignored.
         let mut o = Settings::default();
         o.columns.swap("size", "mode");
-        assert_eq!(o.render(), "column_order=mode,date,size,owner\n");
+        assert_eq!(o.render(), "column_order=size,owner,group,mode,date\n");
         assert_eq!(Settings::parse(&o.render()), o);
-        assert_eq!(Settings::parse("column_order=owner,owner,bogus\n").columns.order, ["owner", "size", "date", "mode"]);
+        assert_eq!(Settings::parse("column_order=owner,owner,bogus\n").columns.order, ["owner", "size", "date", "mode", "group"]);
     }
 
     #[test]
