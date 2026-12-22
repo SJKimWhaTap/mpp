@@ -143,6 +143,9 @@ pub struct App {
     shown_cols: [Vec<Col>; 2],
     /// A shell command to run in this terminal (editor, pager), then resume.
     pub run_external: Option<String>,
+    /// Wait for Enter after `run_external` finishes, showing its exit code
+    /// (a program run with `x`, whose output should stay readable).
+    pub pause_after: bool,
     menu_files: Vec<PathBuf>,
     last_click: Option<(Instant, usize, usize)>,
     hits: Hits,
@@ -229,6 +232,7 @@ impl App {
             cwd: None,
             shown_cols: [Vec::new(), Vec::new()],
             run_external: None,
+            pause_after: false,
             menu_files: Vec::new(),
             last_click: None,
             hits: Hits::default(),
@@ -668,6 +672,30 @@ impl App {
         }
     }
 
+    /// Run the file under the cursor in this terminal, in its folder (the
+    /// working directory follows the active pane). Only programs: an
+    /// executable file on macOS / Linux; .exe .com .bat .cmd .ps1 on Windows.
+    fn run_cursor(&mut self) {
+        let Some(e) = self.st.pane().cursor_entry().cloned() else { return };
+        let name = nfc(&e.name);
+        if e.is_dir() {
+            self.st.message = trf!("{name}: 폴더는 실행할 수 없습니다", "{name}: a folder cannot be run", "{name}: フォルダは実行できません", "{name}：文件夹无法运行");
+            return;
+        }
+        match run_line(&e.path, e.mode) {
+            Some(line) => {
+                self.run_external = Some(line);
+                self.pause_after = true;
+            }
+            None if cfg!(windows) => {
+                self.st.message = trf!("{name}: 실행 파일이 아닙니다 (.exe .bat .cmd .ps1)", "{name}: not a program (.exe .bat .cmd .ps1)", "{name}: 実行ファイルではありません (.exe .bat .cmd .ps1)", "{name}：不是可执行文件（.exe .bat .cmd .ps1）")
+            }
+            None => {
+                self.st.message = trf!("{name}: 실행 권한이 없습니다 (chmod +x)", "{name}: not executable (chmod +x)", "{name}: 実行権限がありません (chmod +x)", "{name}：没有执行权限（chmod +x）")
+            }
+        }
+    }
+
     fn empty_trash(&mut self) {
         // Tests drive this dialog; they must never empty the real Trash.
         let result = if cfg!(test) { Err(std::io::Error::other("not in tests")) } else { mpp_sys::empty_trash() };
@@ -762,6 +790,7 @@ impl App {
                 Some(Action::Quit) => self.quit = true,
                 Some(Action::Settings) => self.settings_menu(),
                 Some(Action::EmptyTrash) => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
+                Some(Action::Run) => self.run_cursor(),
                 Some(Action::Input(_)) | None => {}
             }
         }
@@ -1665,6 +1694,27 @@ impl Col {
     }
 }
 
+/// The shell line that runs `path`, or None if it is not a program.
+fn run_line(path: &Path, mode: u32) -> Option<String> {
+    let s = path.to_string_lossy();
+    if cfg!(windows) {
+        if !mpp_sys::shell::safe_path(&s) {
+            return None;
+        }
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let q = mpp_sys::shell::quote(&s);
+        match ext.as_str() {
+            "exe" | "com" | "bat" | "cmd" => Some(q),
+            "ps1" => Some(format!("powershell -NoProfile -ExecutionPolicy Bypass -File {q}")),
+            _ => None,
+        }
+    } else if mode & 0o111 != 0 {
+        Some(mpp_sys::shell::quote(&s))
+    } else {
+        None
+    }
+}
+
 /// Which of the columns turned on in settings fit in a pane `w` cells wide
 /// whose longest name is `longest` cells: a column is added only while the
 /// name keeps `longest` (clamped to NAME_FLOOR..=NAME_CAP) cells.
@@ -1695,6 +1745,32 @@ fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Ve
     on
 }
 
+const INFO_OWNER: Color = Color::Indexed(179); // gold
+const INFO_GROUP: Color = Color::Indexed(137); // tan
+const INFO_SIZE: Color = Color::Indexed(114); // green
+const INFO_DATE: Color = Color::Indexed(110); // sky blue
+
+/// `drwxr-xr-x` with a color per kind of letter: type blue/cyan, r yellow,
+/// w red, x green, s/t magenta, `-` dark.
+fn mode_spans(mode: &str) -> Vec<Span<'static>> {
+    mode.chars()
+        .enumerate()
+        .map(|(i, c)| {
+            let fg = match (i, c) {
+                (_, '-') => Color::DarkGray,
+                (0, 'd') => Color::LightBlue,
+                (0, 'l') => Color::Cyan,
+                (0, _) => Color::LightMagenta,
+                (_, 'r') => Color::Yellow,
+                (_, 'w') => Color::LightRed,
+                (_, 'x') => Color::LightGreen,
+                _ => Color::LightMagenta, // s S t T
+            };
+            Span::styled(c.to_string(), Style::new().fg(fg))
+        })
+        .collect()
+}
+
 /// The info line under the panes: the active pane's cursor row, full path
 /// first, then everything else.
 /// `/Users/alice/Downloads/server.log  -rw-r--r-- alice staff  462,341 B  2026-12-20 22:20  읽기 전용`
@@ -1702,18 +1778,24 @@ fn columns_for(w: usize, wanted: crate::settings::Columns, longest: usize) -> Ve
 fn info_line(e: Option<&mpp_core::Entry>, me: u32, w: usize) -> Line<'static> {
     let quiet = Style::new().fg(Color::Gray);
     let Some(e) = e else { return Line::default() };
-    let mut details = vec![Span::styled(format!("{} ", e.mode_string()), quiet)];
+    // Each field its own color, so the line reads at a glance.
+    let mut details = mode_spans(&e.mode_string());
+    details.push(Span::raw(" "));
     if mpp_sys::users::SHOW_OWNER {
         let owner = mpp_sys::users::user_name(e.uid);
-        details.push(Span::styled(owner, if e.uid != me { Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD) } else { quiet }));
-        details.push(Span::styled(format!(" {}  ", mpp_sys::users::group_name(e.gid)), quiet));
+        // An owner other than you stands out.
+        let ost = if e.uid != me { Style::new().fg(Color::LightMagenta).add_modifier(Modifier::BOLD) } else { Style::new().fg(INFO_OWNER) };
+        details.push(Span::styled(owner, ost));
+        details.push(Span::styled(format!(" {}", mpp_sys::users::group_name(e.gid)), Style::new().fg(INFO_GROUP)));
+        details.push(Span::raw("  "));
     } else {
         details.push(Span::raw(" "));
     }
     if !e.is_dir() {
-        details.push(Span::styled(format!("{} B  ", crate::format::bytes(e.size)), quiet));
+        details.push(Span::styled(crate::format::bytes(e.size), Style::new().fg(INFO_SIZE)));
+        details.push(Span::styled(" B  ", quiet));
     }
-    details.push(Span::styled(crate::format::full_time(e.modified), quiet));
+    details.push(Span::styled(crate::format::full_time(e.modified), Style::new().fg(INFO_DATE)));
     if !mpp_sys::users::can_write(&e.path) {
         details.push(Span::styled(format!("  {}", tr("읽기 전용", "read-only", "読み取り専用", "只读")), Style::new().fg(Color::LightRed)));
     }
@@ -1731,11 +1813,20 @@ fn info_line(e: Option<&mpp_core::Entry>, me: u32, w: usize) -> Line<'static> {
     // Keep at least 24 cells (or the whole path) for the path; the details
     // get the rest and are cut at the end if even that is not enough.
     let path_w = path.width().min(w.saturating_sub(dw + 3).max(24.min(path.width())));
-    let mut spans = vec![
-        Span::raw(" "),
-        Span::styled(fit(&path, path_w), Style::new().fg(Color::White).add_modifier(Modifier::BOLD)),
-        Span::raw("  "),
-    ];
+    // The folders part of the path is quieter than the name itself.
+    let shown = fit(&path, path_w);
+    let name_st = Style::new().fg(if e.is_dir() { Color::LightBlue } else { Color::White }).add_modifier(Modifier::BOLD);
+    let trimmed = shown.trim_end_matches(std::path::MAIN_SEPARATOR);
+    let cut = trimmed.rfind(std::path::MAIN_SEPARATOR).map(|i| i + std::path::MAIN_SEPARATOR.len_utf8());
+    let mut spans = vec![Span::raw(" ")];
+    match cut {
+        Some(i) if i < shown.len() => {
+            spans.push(Span::styled(shown[..i].to_string(), Style::new().fg(Color::Gray)));
+            spans.push(Span::styled(shown[i..].to_string(), name_st));
+        }
+        _ => spans.push(Span::styled(shown, name_st)),
+    }
+    spans.push(Span::raw("  "));
     spans.extend(details);
     let mut out = Vec::new();
     let mut left = w;
@@ -2028,6 +2119,55 @@ mod tests {
         let s = render_at(&mut a, 200, 16);
         let head = s.lines().find(|l| l.contains("Modified")).unwrap();
         assert!(head.find("Modified").unwrap() < head.find("Size").unwrap(), "{head}");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn x_runs_executables_only() {
+        use std::os::unix::fs::PermissionsExt;
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (t, mut a) = app();
+        let dl = t.path().join("다운로드");
+        let script = dl.join("a-run.sh");
+        fs::write(&script, "#!/bin/sh\necho hi\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        a.st.reload_all();
+        let row = |a: &App, n: &str| (0..a.st.pane().len()).find(|&i| a.st.pane().entry(i).unwrap().name == n).unwrap();
+        // An executable: run it, then wait for Enter.
+        let r = row(&a, "a-run.sh");
+        a.st.set_cursor(a.st.active, r);
+        key(&mut a, TK::Char('x'));
+        assert_eq!(a.run_external.as_deref(), Some(mpp_sys::shell::quote(&script.to_string_lossy()).as_str()));
+        assert!(a.pause_after);
+        a.run_external = None;
+        a.pause_after = false;
+        // Not executable, or a folder: a message, nothing runs.
+        let r = row(&a, "결제-api.log");
+        a.st.set_cursor(a.st.active, r);
+        key(&mut a, TK::Char('x'));
+        assert!(a.run_external.is_none() && a.st.message.contains("not executable"), "{}", a.st.message);
+        let r = row(&a, "이전 자료");
+        a.st.set_cursor(a.st.active, r);
+        key(&mut a, TK::Char('x'));
+        assert!(a.run_external.is_none() && a.st.message.contains("folder"));
+    }
+
+    #[test]
+    fn info_line_colors_each_field() {
+        let (_t, a) = app();
+        let p = a.st.pane();
+        let e = (0..p.len()).filter_map(|i| p.entry(i)).find(|e| e.name == "결제-api.log").unwrap();
+        let line = info_line(Some(e), mpp_sys::users::current_uid(), 200);
+        let fg = |text: &str| line.spans.iter().find(|s| s.content == text).and_then(|s| s.style.fg);
+        // The file name is bright, its folders quieter.
+        assert_eq!(fg("결제-api.log"), Some(Color::White));
+        let folders = line.spans.iter().find(|s| s.content.ends_with(std::path::MAIN_SEPARATOR)).unwrap();
+        assert_eq!(folders.style.fg, Some(Color::Gray));
+        // Mode letters by kind; size and date in their own colors.
+        assert_eq!(fg("r"), Some(Color::Yellow));
+        assert_eq!(fg("w"), Some(Color::LightRed));
+        assert_eq!(fg(&crate::format::bytes(e.size)), Some(INFO_SIZE));
+        assert_eq!(fg(&crate::format::full_time(e.modified)), Some(INFO_DATE));
     }
 
     #[test]

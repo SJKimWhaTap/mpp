@@ -5,6 +5,17 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
+### Added
+- Trash keys for keyboards without Del: Backspace (the Mac `delete` key) and `d` everywhere, `⌥⌫` / `⌘⌫` on a Mac
+  (empty the Trash: `⌥⇧⌫`).
+- `x` runs the file under the cursor in the terminal, in its folder, then shows the exit code and waits for Enter.
+
+### Changed
+- Backspace no longer goes to the parent folder (use `←`); it moves to the Trash, after asking.
+- The info line colors each field: the file name, permission letters, owner, group, size and date.
+
 ## [0.1.3] - 2026-12-22
 
 ### Changed

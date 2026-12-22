@@ -722,28 +722,28 @@
 <text x="495.6" y="237.5" fill="#6c6f73">r</text>
 <text x="504.2" y="237.5" fill="#6c6f73">-</text>
 <text x="512.8" y="237.5" fill="#6c6f73">-</text>
-<text x="22.6" y="435.5" fill="#ffffff" font-weight="bold">/</text>
-<text x="31.2" y="435.5" fill="#ffffff" font-weight="bold">h</text>
-<text x="39.8" y="435.5" fill="#ffffff" font-weight="bold">o</text>
-<text x="48.4" y="435.5" fill="#ffffff" font-weight="bold">m</text>
-<text x="57.0" y="435.5" fill="#ffffff" font-weight="bold">e</text>
-<text x="65.6" y="435.5" fill="#ffffff" font-weight="bold">/</text>
-<text x="74.2" y="435.5" fill="#ffffff" font-weight="bold">a</text>
-<text x="82.8" y="435.5" fill="#ffffff" font-weight="bold">l</text>
-<text x="91.4" y="435.5" fill="#ffffff" font-weight="bold">i</text>
-<text x="100.0" y="435.5" fill="#ffffff" font-weight="bold">c</text>
-<text x="108.6" y="435.5" fill="#ffffff" font-weight="bold">e</text>
-<text x="117.2" y="435.5" fill="#ffffff" font-weight="bold">/</text>
-<text x="125.8" y="435.5" fill="#ffffff" font-weight="bold">D</text>
-<text x="134.4" y="435.5" fill="#ffffff" font-weight="bold">o</text>
-<text x="143.0" y="435.5" fill="#ffffff" font-weight="bold">w</text>
-<text x="151.6" y="435.5" fill="#ffffff" font-weight="bold">n</text>
-<text x="160.2" y="435.5" fill="#ffffff" font-weight="bold">l</text>
-<text x="168.8" y="435.5" fill="#ffffff" font-weight="bold">o</text>
-<text x="177.4" y="435.5" fill="#ffffff" font-weight="bold">a</text>
-<text x="186.0" y="435.5" fill="#ffffff" font-weight="bold">d</text>
-<text x="194.6" y="435.5" fill="#ffffff" font-weight="bold">s</text>
-<text x="203.2" y="435.5" fill="#ffffff" font-weight="bold">/</text>
+<text x="22.6" y="435.5" fill="#c5c8c6">/</text>
+<text x="31.2" y="435.5" fill="#c5c8c6">h</text>
+<text x="39.8" y="435.5" fill="#c5c8c6">o</text>
+<text x="48.4" y="435.5" fill="#c5c8c6">m</text>
+<text x="57.0" y="435.5" fill="#c5c8c6">e</text>
+<text x="65.6" y="435.5" fill="#c5c8c6">/</text>
+<text x="74.2" y="435.5" fill="#c5c8c6">a</text>
+<text x="82.8" y="435.5" fill="#c5c8c6">l</text>
+<text x="91.4" y="435.5" fill="#c5c8c6">i</text>
+<text x="100.0" y="435.5" fill="#c5c8c6">c</text>
+<text x="108.6" y="435.5" fill="#c5c8c6">e</text>
+<text x="117.2" y="435.5" fill="#c5c8c6">/</text>
+<text x="125.8" y="435.5" fill="#c5c8c6">D</text>
+<text x="134.4" y="435.5" fill="#c5c8c6">o</text>
+<text x="143.0" y="435.5" fill="#c5c8c6">w</text>
+<text x="151.6" y="435.5" fill="#c5c8c6">n</text>
+<text x="160.2" y="435.5" fill="#c5c8c6">l</text>
+<text x="168.8" y="435.5" fill="#c5c8c6">o</text>
+<text x="177.4" y="435.5" fill="#c5c8c6">a</text>
+<text x="186.0" y="435.5" fill="#c5c8c6">d</text>
+<text x="194.6" y="435.5" fill="#c5c8c6">s</text>
+<text x="203.2" y="435.5" fill="#c5c8c6">/</text>
 <text x="211.8" y="435.5" fill="#ffffff" font-weight="bold">b</text>
 <text x="220.4" y="435.5" fill="#ffffff" font-weight="bold">i</text>
 <text x="229.0" y="435.5" fill="#ffffff" font-weight="bold">l</text>
@@ -760,54 +760,54 @@
 <text x="323.6" y="435.5" fill="#ffffff" font-weight="bold">.</text>
 <text x="332.2" y="435.5" fill="#ffffff" font-weight="bold">m</text>
 <text x="340.8" y="435.5" fill="#ffffff" font-weight="bold">d</text>
-<text x="366.6" y="435.5" fill="#c5c8c6">-</text>
-<text x="375.2" y="435.5" fill="#c5c8c6">r</text>
-<text x="383.8" y="435.5" fill="#c5c8c6">w</text>
-<text x="392.4" y="435.5" fill="#c5c8c6">-</text>
-<text x="401.0" y="435.5" fill="#c5c8c6">r</text>
-<text x="409.6" y="435.5" fill="#c5c8c6">w</text>
-<text x="418.2" y="435.5" fill="#c5c8c6">-</text>
-<text x="426.8" y="435.5" fill="#c5c8c6">r</text>
-<text x="435.4" y="435.5" fill="#c5c8c6">-</text>
-<text x="444.0" y="435.5" fill="#c5c8c6">-</text>
-<text x="461.2" y="435.5" fill="#c5c8c6">a</text>
-<text x="469.8" y="435.5" fill="#c5c8c6">l</text>
-<text x="478.4" y="435.5" fill="#c5c8c6">i</text>
-<text x="487.0" y="435.5" fill="#c5c8c6">c</text>
-<text x="495.6" y="435.5" fill="#c5c8c6">e</text>
-<text x="512.8" y="435.5" fill="#c5c8c6">a</text>
-<text x="521.4" y="435.5" fill="#c5c8c6">l</text>
-<text x="530.0" y="435.5" fill="#c5c8c6">i</text>
-<text x="538.6" y="435.5" fill="#c5c8c6">c</text>
-<text x="547.2" y="435.5" fill="#c5c8c6">e</text>
-<text x="573.0" y="435.5" fill="#c5c8c6">4</text>
-<text x="581.6" y="435.5" fill="#c5c8c6">,</text>
-<text x="590.2" y="435.5" fill="#c5c8c6">1</text>
-<text x="598.8" y="435.5" fill="#c5c8c6">2</text>
-<text x="607.4" y="435.5" fill="#c5c8c6">0</text>
+<text x="366.6" y="435.5" fill="#6c6f73">-</text>
+<text x="375.2" y="435.5" fill="#d9b44a">r</text>
+<text x="383.8" y="435.5" fill="#f07178">w</text>
+<text x="392.4" y="435.5" fill="#6c6f73">-</text>
+<text x="401.0" y="435.5" fill="#d9b44a">r</text>
+<text x="409.6" y="435.5" fill="#f07178">w</text>
+<text x="418.2" y="435.5" fill="#6c6f73">-</text>
+<text x="426.8" y="435.5" fill="#d9b44a">r</text>
+<text x="435.4" y="435.5" fill="#6c6f73">-</text>
+<text x="444.0" y="435.5" fill="#6c6f73">-</text>
+<text x="461.2" y="435.5" fill="#d7af5f">a</text>
+<text x="469.8" y="435.5" fill="#d7af5f">l</text>
+<text x="478.4" y="435.5" fill="#d7af5f">i</text>
+<text x="487.0" y="435.5" fill="#d7af5f">c</text>
+<text x="495.6" y="435.5" fill="#d7af5f">e</text>
+<text x="512.8" y="435.5" fill="#af875f">a</text>
+<text x="521.4" y="435.5" fill="#af875f">l</text>
+<text x="530.0" y="435.5" fill="#af875f">i</text>
+<text x="538.6" y="435.5" fill="#af875f">c</text>
+<text x="547.2" y="435.5" fill="#af875f">e</text>
+<text x="573.0" y="435.5" fill="#87d787">4</text>
+<text x="581.6" y="435.5" fill="#87d787">,</text>
+<text x="590.2" y="435.5" fill="#87d787">1</text>
+<text x="598.8" y="435.5" fill="#87d787">2</text>
+<text x="607.4" y="435.5" fill="#87d787">0</text>
 <text x="624.6" y="435.5" fill="#c5c8c6">B</text>
-<text x="650.4" y="435.5" fill="#c5c8c6">2</text>
-<text x="659.0" y="435.5" fill="#c5c8c6">0</text>
-<text x="667.6" y="435.5" fill="#c5c8c6">2</text>
-<text x="676.2" y="435.5" fill="#c5c8c6">6</text>
-<text x="684.8" y="435.5" fill="#c5c8c6">-</text>
-<text x="693.4" y="435.5" fill="#c5c8c6">1</text>
-<text x="702.0" y="435.5" fill="#c5c8c6">2</text>
-<text x="710.6" y="435.5" fill="#c5c8c6">-</text>
-<text x="719.2" y="435.5" fill="#c5c8c6">2</text>
-<text x="727.8" y="435.5" fill="#c5c8c6">0</text>
-<text x="745.0" y="435.5" fill="#c5c8c6">0</text>
-<text x="753.6" y="435.5" fill="#c5c8c6">9</text>
-<text x="762.2" y="435.5" fill="#c5c8c6">:</text>
-<text x="770.8" y="435.5" fill="#c5c8c6">0</text>
-<text x="779.4" y="435.5" fill="#c5c8c6">2</text>
-<text x="788.0" y="435.5" fill="#c5c8c6">:</text>
-<text x="796.6" y="435.5" fill="#c5c8c6">0</text>
-<text x="805.2" y="435.5" fill="#c5c8c6">0</text>
-<text x="813.8" y="435.5" fill="#c5c8c6">.</text>
-<text x="822.4" y="435.5" fill="#c5c8c6">0</text>
-<text x="831.0" y="435.5" fill="#c5c8c6">0</text>
-<text x="839.6" y="435.5" fill="#c5c8c6">0</text>
+<text x="650.4" y="435.5" fill="#87afd7">2</text>
+<text x="659.0" y="435.5" fill="#87afd7">0</text>
+<text x="667.6" y="435.5" fill="#87afd7">2</text>
+<text x="676.2" y="435.5" fill="#87afd7">6</text>
+<text x="684.8" y="435.5" fill="#87afd7">-</text>
+<text x="693.4" y="435.5" fill="#87afd7">1</text>
+<text x="702.0" y="435.5" fill="#87afd7">2</text>
+<text x="710.6" y="435.5" fill="#87afd7">-</text>
+<text x="719.2" y="435.5" fill="#87afd7">2</text>
+<text x="727.8" y="435.5" fill="#87afd7">0</text>
+<text x="745.0" y="435.5" fill="#87afd7">0</text>
+<text x="753.6" y="435.5" fill="#87afd7">9</text>
+<text x="762.2" y="435.5" fill="#87afd7">:</text>
+<text x="770.8" y="435.5" fill="#87afd7">0</text>
+<text x="779.4" y="435.5" fill="#87afd7">2</text>
+<text x="788.0" y="435.5" fill="#87afd7">:</text>
+<text x="796.6" y="435.5" fill="#87afd7">0</text>
+<text x="805.2" y="435.5" fill="#87afd7">0</text>
+<text x="813.8" y="435.5" fill="#87afd7">.</text>
+<text x="822.4" y="435.5" fill="#87afd7">0</text>
+<text x="831.0" y="435.5" fill="#87afd7">0</text>
+<text x="839.6" y="435.5" fill="#87afd7">0</text>
 <text x="22.6" y="453.5" fill="#d8d8d8">3</text>
 <text x="39.8" y="453.5" fill="#d8d8d8" textLength="17.2" lengthAdjust="spacingAndGlyphs">件</text>
 <text x="57.0" y="453.5" fill="#d8d8d8" textLength="17.2" lengthAdjust="spacingAndGlyphs">チ</text>

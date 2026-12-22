@@ -45,7 +45,7 @@ Every confirmation shows the names and the count before anything happens.
 |---|---|
 | `↑` `↓` / `⇧↑` `⇧↓` | one row / five rows |
 | `PgUp` `PgDn` `Home` `End` | page, top, bottom |
-| `→` / `←` `Backspace` | into the folder / parent (cursor on the folder you left) |
+| `→` / `←` | into the folder / parent (cursor on the folder you left) |
 | `Enter` | enter a folder, open a file with its default app |
 | `Tab` | switch pane |
 | `1` / `2` | one pane / two panes |
@@ -67,16 +67,18 @@ Every confirmation shows the names and the count before anything happens.
 | `V` (F6) | move to the other pane |
 | `R` (F2) | rename |
 | `N` (F7) | new folder |
-| `Del` (F8) | move to Trash |
+| `Del`, `Backspace`, `d` (F8); on a Mac `delete` (⌫), `d`, `⌥⌫`, `⌘⌫` | move to Trash (asks first) |
 | `u`, `Ctrl-Z` | undo |
-| `⇧Del` | empty the Trash (asks first, Cancel preselected) |
+| `⇧Del`; on a Mac `⌥⇧⌫`, `⌘⇧⌫` (`⇧⌫` where the terminal tells Shift apart) | empty the Trash (asks first, Cancel preselected) |
 | `y` | copy path to the clipboard |
 
 - Copy and move are **always confirmed**; name clashes are counted and you choose to skip or keep both.
 - mpp **never overwrites silently**: renames fail if the name exists, copies are built under a temporary name first,
   and an item that changed since you confirmed is skipped.
 - **There is no permanent delete key.** Deleting always means the Trash.
-- **Empty Trash** (`⇧Del`, the right-click menu or settings) deletes everything in the Trash for good, after a
+- A Mac keyboard has no Del key: its `delete` key arrives as Backspace, which moves to the Trash like Del (`←` is the
+  parent folder). `⌘⌫` works in terminals that pass ⌘ through (kitty keyboard protocol).
+- **Empty Trash** (`⇧Del` / `⌥⇧⌫`, the right-click menu or settings) deletes everything in the Trash for good, after a
   confirmation where Cancel is preselected. On macOS it goes through Finder (the first time, macOS asks whether your
   terminal may control Finder); on Linux it empties the home Trash and the Trash folders on mounted drives; on
   Windows the Recycle Bin of every drive. Items emptied this way can no longer be undone.
@@ -90,6 +92,10 @@ Every confirmation shows the names and the count before anything happens.
 | `Enter` | open with the default app |
 | `o`, `⇧Enter` | open with another app; optionally make it the default for that type (macOS, Linux) |
 | `Space` | view: text in your editor, others in Quick Look (macOS) or the default app |
+| `x` | run the file under the cursor in this terminal, in its folder; shows the exit code and waits for `Enter` |
+
+`x` runs programs only: a file with the executable bit on macOS and Linux (`chmod +x`), `.exe` `.com` `.bat` `.cmd`
+`.ps1` on Windows.
 
 Choose the view editor in `s` Settings: a terminal command (`nvim`, `less +G {}` where `{}` is the file) or a GUI app.
 Without one, text opens in `less` (Notepad on Windows).

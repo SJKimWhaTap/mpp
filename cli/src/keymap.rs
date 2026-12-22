@@ -62,6 +62,8 @@ pub enum Action {
     Cmd(Command),
     Settings,
     EmptyTrash,
+    /// Run the file under the cursor in this terminal.
+    Run,
     Quit,
     Input(InputAction),
 }
@@ -97,6 +99,13 @@ const fn def(
 use Action::{Cmd as C, Input as I};
 use Command as K;
 
+/// A Mac keyboard has no Del key: its `delete` key sends Backspace, and the
+/// real Del needs fn. So Backspace means Trash (`←` is the parent folder),
+/// shown first on macOS (the bar shows the first key), with `d`, ⌥⌫ and ⌘⌫
+/// (when the terminal passes ⌘ through) as well.
+const TRASH_KEYS: &str = if cfg!(target_os = "macos") { "backspace, d, alt-backspace, cmd-backspace, delete, f8" } else { "delete, backspace, d, f8" };
+const EMPTY_TRASH_KEYS: &str = if cfg!(target_os = "macos") { "shift-backspace, alt-shift-backspace, cmd-shift-backspace, shift-delete" } else { "shift-delete, shift-backspace" };
+
 /// Every action, in help order. `defaults` uses the keys file syntax.
 pub const ACTIONS: &[ActionDef] = &[
     def("cursor_up", C(K::CursorUp), "커서 위", "cursor up", "カーソル上", "光标上移", "up"),
@@ -107,7 +116,7 @@ pub const ACTIONS: &[ActionDef] = &[
     def("page_down", C(K::PageDown), "한 쪽 아래", "page down", "1 ページ下", "下一页", "pgdn"),
     def("cursor_home", C(K::CursorHome), "맨 위", "top", "先頭", "顶部", "home"),
     def("cursor_end", C(K::CursorEnd), "맨 아래", "bottom", "末尾", "底部", "end"),
-    def("parent", C(K::Parent), "상위 폴더", "parent folder", "親フォルダ", "上级文件夹", "left, backspace"),
+    def("parent", C(K::Parent), "상위 폴더", "parent folder", "親フォルダ", "上级文件夹", "left"),
     def("enter_dir", C(K::EnterDir), "하위 폴더로", "into the folder", "フォルダに入る", "进入文件夹", "right"),
     def("open", C(K::Open), "열기 (폴더 진입, 파일은 기본 앱)", "open (folder: enter, file: default app)", "開く (フォルダは中へ、ファイルは既定のアプリ)", "打开（文件夹则进入，文件用默认应用）", "enter"),
     def("open_with", C(K::OpenWith), "다른 앱으로 열기 · 기본 앱 지정", "open with · set the default app", "このアプリで開く · 既定のアプリを設定", "打开方式 · 设置默认应用", "o, shift-enter"),
@@ -125,9 +134,10 @@ pub const ACTIONS: &[ActionDef] = &[
     def("move", C(K::Move), "반대편으로 이동", "move to the other pane", "反対側へ移動", "移动到另一窗格", "v, f6"),
     def("rename", C(K::Rename), "이름 변경", "rename", "名前の変更", "重命名", "r, f2"),
     def("new_folder", C(K::NewFolder), "새 폴더", "new folder", "新規フォルダ", "新建文件夹", "n, f7"),
-    def("trash", C(K::Trash), "휴지통으로", "move to Trash", "ゴミ箱へ", "移到回收站", "delete, f8"),
+    def("trash", C(K::Trash), "휴지통으로", "move to Trash", "ゴミ箱へ", "移到回收站", TRASH_KEYS),
     def("undo", C(K::Undo), "되돌리기", "undo", "元に戻す", "撤销", "u, ctrl-z"),
-    def("empty_trash", Action::EmptyTrash, "휴지통 비우기 (확인 후, 되돌릴 수 없음)", "empty the Trash (asks first; cannot be undone)", "ゴミ箱を空にする (確認あり、元に戻せない)", "清空回收站（会先确认，无法撤销）", "shift-delete"),
+    def("run", Action::Run, "커서 파일 실행 (터미널에서, 끝나면 Enter로 복귀)", "run the file under the cursor (in the terminal; Enter to come back)", "カーソルのファイルを実行 (ターミナルで、終了後 Enter で戻る)", "运行光标处的文件（在终端中，结束后按 Enter 返回）", "x"),
+    def("empty_trash", Action::EmptyTrash, "휴지통 비우기 (확인 후, 되돌릴 수 없음)", "empty the Trash (asks first; cannot be undone)", "ゴミ箱を空にする (確認あり、元に戻せない)", "清空回收站（会先确认，无法撤销）", EMPTY_TRASH_KEYS),
     def("hidden", C(K::ToggleHidden), "숨김 파일 보이기/감추기", "show/hide hidden files", "隠しファイルの表示/非表示", "显示/隐藏隐藏文件", "."),
     def("refresh", C(K::Refresh), "새로고침", "refresh", "更新", "刷新", "ctrl-r"),
     def("copy_path", C(K::CopyPath), "경로 복사", "copy path", "パスをコピー", "复制路径", "y"),
@@ -581,13 +591,26 @@ mod tests {
         assert_eq!(list(&km, TK::Down, KeyModifiers::SHIFT), cmd(K::CursorDownFast));
         assert_eq!(list(&km, TK::Down, N), cmd(K::CursorDown));
         assert_eq!(list(&km, TK::Char('ㄹ'), N), cmd(K::Find));
-        assert_eq!(list(&km, TK::Backspace, N), cmd(K::Parent));
+        assert_eq!(list(&km, TK::Left, N), cmd(K::Parent));
         assert_eq!(list(&km, TK::Char('?'), KeyModifiers::SHIFT), cmd(K::Help));
         assert_eq!(list(&km, TK::BackTab, KeyModifiers::SHIFT), cmd(K::SwitchPane));
         assert_eq!(list(&km, TK::F(5), N), cmd(K::Copy));
         assert_eq!(list(&km, TK::Char('ㅂ'), N), Some(Action::Quit));
         assert_eq!(list(&km, TK::Char('c'), KeyModifiers::CONTROL), Some(Action::Quit));
-        assert_eq!(list(&km, TK::Char('x'), N), None);
+        assert_eq!(list(&km, TK::Char('x'), N), Some(Action::Run));
+        assert_eq!(list(&km, TK::Char('ㅌ'), N), Some(Action::Run));
+        // Trash without a Del key (Mac keyboards): d, ⌥⌫; empty with ⌥⇧⌫.
+        assert_eq!(list(&km, TK::Char('d'), N), cmd(K::Trash));
+        assert_eq!(list(&km, TK::Delete, N), cmd(K::Trash));
+        assert_eq!(list(&km, TK::Delete, KeyModifiers::SHIFT), Some(Action::EmptyTrash));
+        if cfg!(target_os = "macos") {
+            assert_eq!(list(&km, TK::Backspace, KeyModifiers::ALT), cmd(K::Trash));
+            assert_eq!(list(&km, TK::Backspace, KeyModifiers::ALT | KeyModifiers::SHIFT), Some(Action::EmptyTrash));
+            assert_eq!(km.label(cmd(K::Trash).unwrap()), "⌫");
+        }
+        // Backspace (the Mac delete key) is Trash; ← is the parent folder.
+        assert_eq!(list(&km, TK::Backspace, N), cmd(K::Trash));
+        assert_eq!(list(&km, TK::Char('z'), N), None);
         // The input line has its own keys: Ctrl-C copies there.
         assert_eq!(km.input_action(&ev(TK::Char('c'), KeyModifiers::CONTROL)), Some(InputAction::Copy));
         assert_eq!(km.input_action(&ev(TK::Char('v'), KeyModifiers::SUPER)), Some(InputAction::Paste));

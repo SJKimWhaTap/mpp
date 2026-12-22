@@ -122,9 +122,24 @@ fn leave_screen(keyboard_flags: bool) {
 
 /// Leave the screen, run a shell command in this terminal (editor, pager),
 /// then come back.
-fn run_external(term: &mut DefaultTerminal, line: &str, kb: bool) {
+fn run_external(term: &mut DefaultTerminal, line: &str, kb: bool, pause: bool) {
     leave_screen(kb);
     let status = mpp_sys::shell::command(line).status();
+    if pause {
+        // Keep the program's output on screen until Enter.
+        let code = match &status {
+            Ok(s) => s.code().map_or_else(|| s.to_string(), |c| c.to_string()),
+            Err(e) => e.to_string(),
+        };
+        print!(
+            "\n[{}] {}",
+            crate::trf!("종료 코드 {code}", "exit {code}", "終了コード {code}", "退出码 {code}"),
+            i18n::tr("Enter를 누르면 mpp로 돌아갑니다", "Press Enter to return to mpp", "Enter で mpp に戻ります", "按 Enter 返回 mpp")
+        );
+        let _ = std::io::Write::flush(&mut std::io::stdout());
+        let mut s = String::new();
+        let _ = std::io::stdin().read_line(&mut s);
+    }
     let _ = enter_screen(kb);
     let _ = term.clear();
     if let Err(e) = status {
@@ -165,7 +180,8 @@ fn run(app: &mut tui::App) -> std::io::Result<()> {
                 app.splash_until = None;
             }
             if let Some(line) = app.run_external.take() {
-                run_external(&mut term, &line, kb);
+                let pause = std::mem::take(&mut app.pause_after);
+                run_external(&mut term, &line, kb, pause);
                 // e.g. the keys file was just edited
                 app.check_keys();
             }

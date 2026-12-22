@@ -116,14 +116,16 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 | Key | Action |
 |---|---|
 | ↑ ↓ · ⇧↑ ⇧↓ · PgUp PgDn · Home End | move (⇧: 5 rows) |
-| ← / Backspace, → | parent folder, into folder |
-| Enter, o | open, open with |
+| ←, → | parent folder, into folder |
+| Enter, o, x | open, open with, run the file in the terminal |
 | Space | view |
 | Tab, 1 / 2 | switch pane, one / two panes |
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |
 | C V R N (F5 F6 F2 F7) | copy, move, rename, new folder |
-| Del (F8), u (Ctrl-Z), ⇧Del | Trash, undo, empty the Trash (asks first) |
+| Del, Backspace, d (F8) · Mac: delete (⌫), d, ⌥⌫ | Trash (asks first) |
+| u (Ctrl-Z) | undo |
+| ⇧Del · Mac: ⌥⇧⌫ | empty the Trash (asks first) |
 | . , Ctrl-R, y | hidden files, refresh, copy path |
 | s, ? (F1), q (F10) | settings, help, quit |
 
