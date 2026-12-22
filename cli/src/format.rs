@@ -1,0 +1,171 @@
+// Copyright 2026 held by the developer, SungJo Kim (sjkim@whatap.io)
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// SPDX-License-Identifier: Apache-2.0
+
+//! Display formatting.
+
+use std::time::SystemTime;
+
+use mpp_sys::LocalTime;
+
+use crate::i18n::{lang, Lang};
+
+/// Decimal units like Finder: 4 KB, 18 MB.
+pub fn size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let mut v = bytes as f64;
+    let mut u = 0;
+    while v >= 1000.0 && u < UNITS.len() - 1 {
+        v /= 1000.0;
+        u += 1;
+    }
+    if v < 10.0 {
+        format!("{v:.1} {}", UNITS[u])
+    } else {
+        format!("{v:.0} {}", UNITS[u])
+    }
+}
+
+/// Width of the list's date column in the current language.
+pub fn date_width() -> usize {
+    date_width_for(lang())
+}
+
+fn date_width_for(l: Lang) -> usize {
+    match l {
+        Lang::Ko => 12,
+        Lang::En | Lang::Ja | Lang::Zh => 11,
+    }
+}
+
+/// Short date for the list: time of day this year, the year otherwise.
+/// en (US order, 24-hour) "12/20 22:20" / "12/20/2025", ko "12.20. 22:20" / "2025.12.20.",
+/// ja "12/20 22:20" / "2025/12/20", zh "12-20 22:20" / "2025-12-20".
+pub fn modified(t: Option<SystemTime>) -> String {
+    let Some(lt) = t.and_then(mpp_sys::local_time) else {
+        return String::new();
+    };
+    let this_year = mpp_sys::local_time(SystemTime::now()).map(|n| n.year);
+    short_date(&lt, Some(lt.year) == this_year, lang())
+}
+
+/// Full date and time for the info line.
+pub fn full_time(t: Option<SystemTime>) -> String {
+    t.and_then(mpp_sys::local_time).map(|lt| long_date(&lt, lang())).unwrap_or_default()
+}
+
+fn short_date(t: &LocalTime, this_year: bool, l: Lang) -> String {
+    let (y, mo, d, h, mi) = (t.year, t.month, t.day, t.hour, t.minute);
+    match (l, this_year) {
+        (Lang::En, true) => format!("{mo:02}/{d:02} {h:02}:{mi:02}"),
+        (Lang::En, false) => format!("{mo:02}/{d:02}/{y}"),
+        (Lang::Ko, true) => format!("{mo:02}.{d:02}. {h:02}:{mi:02}"),
+        (Lang::Ko, false) => format!("{y}.{mo:02}.{d:02}."),
+        (Lang::Ja, true) => format!("{mo:02}/{d:02} {h:02}:{mi:02}"),
+        (Lang::Ja, false) => format!("{y}/{mo:02}/{d:02}"),
+        (Lang::Zh, true) => format!("{mo:02}-{d:02} {h:02}:{mi:02}"),
+        (Lang::Zh, false) => format!("{y}-{mo:02}-{d:02}"),
+    }
+}
+
+fn long_date(t: &LocalTime, l: Lang) -> String {
+    let (y, mo, d, h, mi) = (t.year, t.month, t.day, t.hour, t.minute);
+    match l {
+        Lang::En => format!("{mo:02}/{d:02}/{y} {h:02}:{mi:02}"),
+        Lang::Ko => format!("{y}. {mo}. {d}. {h:02}:{mi:02}"),
+        Lang::Ja => format!("{y}/{mo:02}/{d:02} {h:02}:{mi:02}"),
+        Lang::Zh => format!("{y}-{mo:02}-{d:02} {h:02}:{mi:02}"),
+    }
+}
+
+/// Exact byte count with thousands separators: "462,341".
+pub fn bytes(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exact_bytes() {
+        assert_eq!(bytes(0), "0");
+        assert_eq!(bytes(999), "999");
+        assert_eq!(bytes(1000), "1,000");
+        assert_eq!(bytes(462_341), "462,341");
+        assert_eq!(bytes(1_234_567_890), "1,234,567,890");
+    }
+
+    #[test]
+    fn sizes() {
+        assert_eq!(size(0), "0 B");
+        assert_eq!(size(4_000), "4.0 KB");
+        assert_eq!(size(18_000_000), "18 MB");
+        assert_eq!(size(42_000_000), "42 MB");
+        assert_eq!(size(1_500_000_000), "1.5 GB");
+    }
+
+    fn at(year: i32, month: u32, day: u32, hour: u32, minute: u32) -> LocalTime {
+        LocalTime { year, month, day, hour, minute }
+    }
+
+    #[test]
+    fn dates_per_language() {
+        let pm = at(2026, 12, 20, 22, 20);
+        let am = at(2026, 1, 5, 9, 5);
+        let midnight = at(2026, 1, 5, 0, 7);
+        let noon = at(2026, 1, 5, 12, 0);
+        // English: US month/day order, 24-hour clock (narrow column).
+        assert_eq!(short_date(&pm, true, Lang::En), "12/20 22:20");
+        assert_eq!(short_date(&am, true, Lang::En), "01/05 09:05");
+        assert_eq!(short_date(&midnight, true, Lang::En), "01/05 00:07");
+        assert_eq!(short_date(&noon, true, Lang::En), "01/05 12:00");
+        assert_eq!(short_date(&pm, false, Lang::En), "12/20/2026");
+        assert_eq!(long_date(&pm, Lang::En), "12/20/2026 22:20");
+        assert_eq!(long_date(&am, Lang::En), "01/05/2026 09:05");
+        assert_eq!(short_date(&pm, true, Lang::Ko), "12.20. 22:20");
+        assert_eq!(short_date(&pm, false, Lang::Ko), "2026.12.20.");
+        assert_eq!(long_date(&pm, Lang::Ko), "2026. 12. 20. 22:20");
+        assert_eq!(short_date(&pm, true, Lang::Ja), "12/20 22:20");
+        assert_eq!(short_date(&pm, false, Lang::Ja), "2026/12/20");
+        assert_eq!(long_date(&pm, Lang::Ja), "2026/12/20 22:20");
+        assert_eq!(short_date(&pm, true, Lang::Zh), "12-20 22:20");
+        assert_eq!(short_date(&pm, false, Lang::Zh), "2026-12-20");
+        assert_eq!(long_date(&pm, Lang::Zh), "2026-12-20 22:20");
+    }
+
+    #[test]
+    fn short_dates_fit_the_column() {
+        for l in Lang::ALL {
+            for t in [at(2026, 12, 20, 22, 20), at(2026, 1, 5, 9, 5)] {
+                for this_year in [true, false] {
+                    let s = short_date(&t, this_year, l);
+                    assert!(s.len() <= date_width_for(l), "{l:?} {s}");
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,150 @@
+# Using mpp
+
+[Install](INSTALL.md)
+
+mpp is a two-pane file manager for the terminal: pick files in one pane, look at the destination in the other,
+copy or move. Press `?` inside for the keys and mouse actions currently in effect.
+
+## Start
+
+```sh
+mpp                      # current folder on the left, last session on the right
+mpp ~/Downloads          # a folder
+mpp ~/Downloads ~/Work   # both panes
+mpp ./server.log         # its folder, cursor on the file
+mpp --keys               # path of your keys file (created with the defaults)
+mpp --version
+```
+
+Quit with `q` (or F10, Ctrl-Q, Ctrl-C). Both folders are restored next time.
+
+## The screen
+
+- Each pane shows its **full path** on top (blue in the active pane; click it to edit). `Tab` switches panes.
+- Wide panes add permission and owner columns; the **info line** below the panes shows everything about the cursor row.
+- Folders end in `/`, links in `@`; the cursor is the blue row, checks are orange ✓.
+
+## Cursor and checks
+
+The one rule to know: **actions apply to the checked items if there are any, otherwise to the cursor row.**
+Every confirmation shows the names and the count before anything happens.
+
+| Key | Action |
+|---|---|
+| `M` | check and move down |
+| `Ctrl-A` | check all visible |
+| `Esc` | release one layer: filter → checks |
+
+## Moving around
+
+| Key | Action |
+|---|---|
+| `↑` `↓` / `⇧↑` `⇧↓` | one row / five rows |
+| `PgUp` `PgDn` `Home` `End` | page, top, bottom |
+| `→` / `←` `Backspace` | into the folder / parent (cursor on the folder you left) |
+| `Enter` | enter a folder, open a file with its default app |
+| `Tab` | switch pane |
+| `1` / `2` | one pane / two panes |
+| `g`, `Ctrl-L`, click the path | type a path; a file path opens its folder with the cursor on it |
+| `.` | show / hide hidden files |
+| `Ctrl-R` | refresh |
+
+## Filter and find
+
+- `/` **filter** the current folder as you type; `Esc` clears it.
+- `f` **find** by part of a name in all subfolders (background, case-insensitive, shallow results first). Enter on a
+  result goes there. Symlinks are not followed and other disks are not entered.
+
+## File operations
+
+| Key | Action |
+|---|---|
+| `C` (F5) | copy to the other pane |
+| `V` (F6) | move to the other pane |
+| `R` (F2) | rename |
+| `N` (F7) | new folder |
+| `Del` (F8) | move to Trash |
+| `u`, `Ctrl-Z` | undo |
+| `y` | copy path to the clipboard |
+
+- Copy and move are **always confirmed**; name clashes are counted and you choose to skip or keep both.
+- mpp **never overwrites silently**: renames fail if the name exists, copies are built under a temporary name first,
+  and an item that changed since you confirmed is skipped.
+- **There is no permanent delete key.** Deleting always means the Trash.
+- **Undo** (`u`) reverses moves, renames, Trash moves, new (empty) folders and copies (the copy goes to the Trash).
+  On Windows, restore trashed items from the Recycle Bin.
+
+## Open and view
+
+| Key | Action |
+|---|---|
+| `Enter` | open with the default app |
+| `o`, `⇧Enter` | open with another app; optionally make it the default for that type (macOS, Linux) |
+| `Space` | view: text in your editor, others in Quick Look (macOS) or the default app |
+
+Choose the view editor in `s` Settings: a terminal command (`nvim`, `less +G {}` where `{}` is the file) or a GUI app.
+Without one, text opens in `less` (Notepad on Windows).
+
+## Mouse
+
+| Action | Result |
+|---|---|
+| click | move the cursor |
+| click the path on top | edit it in place, Enter goes there |
+| double-click | open |
+| click the ✓ column, Ctrl/⌥-click | toggle check |
+| ⇧-click | check a range (⇧-click the same row again: uncheck) |
+| right-click | menu |
+| wheel | scroll |
+| click the key bar | run that action |
+| drop files from a file manager | copy into the active pane (confirmed) |
+
+## Input line (rename, path, filter, find)
+
+`Ctrl-C` copy (selection or all) · `Ctrl-X` cut · `Ctrl-V` or terminal paste · `Ctrl-A`/`Home`, `Ctrl-E`/`End` ·
+`Ctrl-U` clear · `Enter` confirm · `Esc` cancel.
+
+## Settings (`s`)
+
+- **Language**: English, 한국어, 日本語, 中文 (Simplified). The first time, mpp follows your locale (`LC_ALL`, `LANG`,
+  then the OS's preferred language) and falls back to English. A change applies at once and is saved.
+- **Dates follow the language**:
+
+  | Language | List (this year) | List (older) | Info line |
+  |---|---|---|---|
+  | English (US order) | `12/20 22:20` | `12/20/2025` | `12/20/2026 22:20` |
+  | 한국어 | `12.20. 22:20` | `2025.12.20.` | `2026. 12. 20. 22:20` |
+  | 日本語 | `12/20 22:20` | `2025/12/20` | `2026/12/20 22:20` |
+  | 中文 | `12-20 22:20` | `2025-12-20` | `2026-12-20 22:20` |
+
+- **View editor**: a terminal command or an application, or none.
+- **Edit keys**: opens the keys file; saving applies it.
+
+## Changing keys
+
+Every key can be changed. Edit the file `mpp --keys` prints (it starts with every default written out); saving applies it.
+
+```text
+# action = key, key, ...   (an empty right side unbinds the action)
+copy = c, f5, ctrl-c
+input.paste = ctrl-v, cmd-v
+```
+
+Modifiers: `ctrl-` `alt-` (`opt-`) `shift-` `cmd-`. Keys: `a`–`z`, `0`–`9`, symbols, `f1`–`f20`, `up` `down` `left`
+`right` `enter` `tab` `esc` `space` `backspace` `delete` `insert` `home` `end` `pgup` `pgdn` `comma`.
+Keys keep working with the Korean input source on (ㅡ = M, ㅊ = C, …). On macOS, ⌘V always works (it arrives as a
+paste); other ⌘ keys need a terminal that sends them with the kitty keyboard protocol.
+
+## FAQ
+
+- **I can't see hidden files.** Press `.`. Items with the hidden flag (`/usr` and `~/Library` on macOS) and hidden or
+  system items on Windows count as hidden too.
+- **Korean (or other) file names look broken.** mpp composes decomposed (NFD) names on screen. If they still look
+  wrong, check that the terminal font has those characters.
+- **Single-letter keys don't work while typing Japanese or Chinese.** The input method uses the keys for composing.
+  Switch to English input for commands; Korean input works without switching.
+- **macOS won't open my Downloads folder.** The first time, macOS asks whether the terminal app that started mpp may
+  access it. If you denied it, allow the terminal app in System Settings ▸ Privacy & Security ▸ Files and Folders.
+- **On Linux, Enter doesn't open files.** Install `xdg-utils` and run mpp in a desktop session. Over ssh, use `Space`
+  (view in the terminal).
+- **Dates look different from what I expect.** Dates follow the UI language (see Settings). English uses the US month/day order with a 24-hour clock.

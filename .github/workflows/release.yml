@@ -1,0 +1,95 @@
+# Copyright 2026 held by the developer, SungJo Kim (sjkim@whatap.io)
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+# Push a tag like v0.1.0 to build every platform and attach the archives
+# to a GitHub release (see docs/RELEASING.md). The download page
+# (site/, pages.yml) lists it as soon as it is published.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin, name: macos-arm64 }
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl, name: linux-amd64 }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, name: linux-arm64 }
+          - { os: windows-2022, target: x86_64-pc-windows-msvc, name: windows-amd64 }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, name: windows-arm64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        shell: bash
+        env:
+          # Static binaries: no glibc / VC runtime needed on the target.
+          RUSTFLAGS: ${{ contains(matrix.target, 'windows') && '-C target-feature=+crt-static' || '' }}
+        run: cargo build --release --locked -p mpp --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          dir=mpp-${GITHUB_REF_NAME}-${{ matrix.name }}
+          mkdir "$dir"
+          cp LICENSE NOTICE README.md "$dir"/
+          if [[ "${{ matrix.target }}" == *windows* ]]; then
+            cp target/${{ matrix.target }}/release/mpp.exe "$dir"/
+            7z a "$dir.zip" "$dir" >/dev/null
+          else
+            cp target/${{ matrix.target }}/release/mpp "$dir"/
+            tar czf "$dir.tar.gz" "$dir"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          # Archives only: the staging folder (mpp-v0.1.0-...) also matches mpp-*.*
+          path: |
+            mpp-*.tar.gz
+            mpp-*.zip
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cd dist && ls -l && sha256sum mpp-*.tar.gz mpp-*.zip > SHA256SUMS && cat SHA256SUMS
+      # Release text: download table, install commands, CHANGELOG section.
+      - run: scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: mpp ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: |
+            dist/mpp-*.tar.gz
+            dist/mpp-*.zip
+            dist/SHA256SUMS

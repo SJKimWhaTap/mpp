@@ -1,0 +1,16 @@
+[package]
+name = "mpp-fs"
+description = "mpp file layer: directory listing and safe copy/move/trash with undo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+mpp-core.workspace = true
+mpp-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
