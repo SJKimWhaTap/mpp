@@ -24,6 +24,8 @@ Quit with `q` (or F10, Ctrl-Q, Ctrl-C). Both folders are restored next time.
 - Wide panes add permission and owner columns; the **info line** below the panes shows everything about the cursor row.
 - Folders end in `/`, links in `@`; the cursor is the blue row, checks are orange ✓.
 - The date column shows the time for items from this year and the year for older ones; dates with a year are a shade grayer, so recent items stand out.
+- mpp's working directory follows the active pane: switching panes or folders changes it, so commands started from
+  mpp (your editor, `less`) start in that folder.
 
 ## Cursor and checks
 
@@ -66,12 +68,17 @@ Every confirmation shows the names and the count before anything happens.
 | `N` (F7) | new folder |
 | `Del` (F8) | move to Trash |
 | `u`, `Ctrl-Z` | undo |
+| `⇧Del` | empty the Trash (asks first, Cancel preselected) |
 | `y` | copy path to the clipboard |
 
 - Copy and move are **always confirmed**; name clashes are counted and you choose to skip or keep both.
 - mpp **never overwrites silently**: renames fail if the name exists, copies are built under a temporary name first,
   and an item that changed since you confirmed is skipped.
 - **There is no permanent delete key.** Deleting always means the Trash.
+- **Empty Trash** (`⇧Del`, the right-click menu or settings) deletes everything in the Trash for good, after a
+  confirmation where Cancel is preselected. On macOS it goes through Finder (the first time, macOS asks whether your
+  terminal may control Finder); on Linux it empties the home Trash and the Trash folders on mounted drives; on
+  Windows the Recycle Bin of every drive. Items emptied this way can no longer be undone.
 - **Undo** (`u`) reverses moves, renames, Trash moves, new (empty) folders and copies (the copy goes to the Trash).
   On Windows, restore trashed items from the Recycle Bin.
 
@@ -118,8 +125,12 @@ Without one, text opens in `less` (Notepad on Windows).
   | 日本語 | `12/20 22:20` | `2025/12/20` | `2026/12/20 22:20` |
   | 中文 | `12-20 22:20` | `2025-12-20` | `2026-12-20 22:20` |
 
+- **Dates**: *Date and time* (above) or *Time ago*: how long since the change, compact, in the two largest units
+  (`42s`, `3m20s`, `5d4h`, `1mo10d`, `2y3mo`; y = 365 days, mo = 30 days). The info line always shows the exact time.
+- **Columns**: turn Size, Modified, Mode and Owner on or off. The name is always shown; columns that are on still
+  appear only when the pane is wide enough.
 - **View editor**: a terminal command or an application, or none.
-- **Edit keys**: opens the keys file; saving applies it.
+- **Empty Trash…** and **Edit keys** (opens the keys file; saving applies it).
 
 ## Changing keys
 

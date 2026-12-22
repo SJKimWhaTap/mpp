@@ -72,6 +72,55 @@ pub fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
     Err(io::Error::other("no free name in the Trash"))
 }
 
+/// Empty the Trash for good: the home Trash and the `.Trash/$uid` /
+/// `.Trash-$uid` folders on mounted file systems (as `gio trash --empty`).
+/// Cannot be undone.
+pub fn empty_trash() -> io::Result<()> {
+    let uid = unsafe { libc::geteuid() };
+    let mut dirs: Vec<PathBuf> = super::dirs::data_home().map(|d| d.join("Trash")).into_iter().collect();
+    if let Ok(mounts) = fs::read_to_string("/proc/self/mounts") {
+        for line in mounts.lines() {
+            let Some(top) = line.split(' ').nth(1) else { continue };
+            // Spaces and tabs in mount points are written as octal escapes.
+            let top = PathBuf::from(top.replace("\\040", " ").replace("\\011", "\t"));
+            dirs.push(top.join(".Trash").join(uid.to_string()));
+            dirs.push(top.join(format!(".Trash-{uid}")));
+        }
+    }
+    dirs.sort();
+    dirs.dedup();
+    empty_trash_dirs(&dirs)
+}
+
+/// Delete everything in `files/` and `info/` of each existing trash dir.
+fn empty_trash_dirs(dirs: &[PathBuf]) -> io::Result<()> {
+    let mut failed = 0;
+    let mut first: Option<io::Error> = None;
+    for dir in dirs {
+        for sub in ["files", "info", "expunged"] {
+            let Ok(rd) = fs::read_dir(dir.join(sub)) else { continue };
+            for e in rd.flatten() {
+                let p = e.path();
+                // symlink_metadata: a link is removed, never followed.
+                let r = match fs::symlink_metadata(&p) {
+                    Ok(m) if m.is_dir() => fs::remove_dir_all(&p),
+                    Ok(_) => fs::remove_file(&p),
+                    Err(e) => Err(e),
+                };
+                if let Err(e) = r {
+                    failed += 1;
+                    first.get_or_insert(e);
+                }
+            }
+        }
+        let _ = fs::remove_file(dir.join("directorysizes"));
+    }
+    match first {
+        None => Ok(()),
+        Some(e) => Err(io::Error::new(e.kind(), format!("{failed} items could not be deleted: {e}"))),
+    }
+}
+
 /// An item was put back from the Trash: forget its .trashinfo.
 pub fn trash_restored(in_trash: &Path) {
     let (Some(files), Some(name)) = (in_trash.parent(), in_trash.file_name()) else { return };
@@ -193,6 +242,26 @@ fn deletion_date() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empties_files_and_info() {
+        let t = tempfile::tempdir().unwrap();
+        let tr = t.path().join("Trash");
+        fs::create_dir_all(tr.join("files/dir/sub")).unwrap();
+        fs::create_dir_all(tr.join("info")).unwrap();
+        fs::write(tr.join("files/a.txt"), "a").unwrap();
+        fs::write(tr.join("files/dir/sub/b.txt"), "b").unwrap();
+        fs::write(tr.join("info/a.txt.trashinfo"), "x").unwrap();
+        // A link in the Trash is removed; what it points to is not touched.
+        let outside = t.path().join("keep");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("k.txt"), "keep").unwrap();
+        std::os::unix::fs::symlink(&outside, tr.join("files/link")).unwrap();
+        empty_trash_dirs(&[tr.clone(), t.path().join("missing")]).unwrap();
+        assert_eq!(fs::read_dir(tr.join("files")).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(tr.join("info")).unwrap().count(), 0);
+        assert!(outside.join("k.txt").exists());
+    }
 
     #[test]
     fn refuses_trash_folders_others_can_open() {

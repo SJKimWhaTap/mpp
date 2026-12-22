@@ -61,6 +61,7 @@ pub enum InputAction {
 pub enum Action {
     Cmd(Command),
     Settings,
+    EmptyTrash,
     Quit,
     Input(InputAction),
 }
@@ -126,6 +127,7 @@ pub const ACTIONS: &[ActionDef] = &[
     def("new_folder", C(K::NewFolder), "새 폴더", "new folder", "新規フォルダ", "新建文件夹", "n, f7"),
     def("trash", C(K::Trash), "휴지통으로", "move to Trash", "ゴミ箱へ", "移到回收站", "delete, f8"),
     def("undo", C(K::Undo), "되돌리기", "undo", "元に戻す", "撤销", "u, ctrl-z"),
+    def("empty_trash", Action::EmptyTrash, "휴지통 비우기 (확인 후, 되돌릴 수 없음)", "empty the Trash (asks first; cannot be undone)", "ゴミ箱を空にする (確認あり、元に戻せない)", "清空回收站（会先确认，无法撤销）", "shift-delete"),
     def("hidden", C(K::ToggleHidden), "숨김 파일 보이기/감추기", "show/hide hidden files", "隠しファイルの表示/非表示", "显示/隐藏隐藏文件", "."),
     def("refresh", C(K::Refresh), "새로고침", "refresh", "更新", "刷新", "ctrl-r"),
     def("copy_path", C(K::CopyPath), "경로 복사", "copy path", "パスをコピー", "复制路径", "y"),

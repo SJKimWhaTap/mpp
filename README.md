@@ -76,8 +76,9 @@ can keep working. The matched part is highlighted; `Enter` jumps to the file in 
 
 ### Settings and languages
 
-`s` opens settings: the language, the viewer used by `Space` (your editor, `less` or the default app),
-and **Edit keys…** to change any hotkey.
+`s` opens settings: the language, dates as *date and time* or *time ago* (`5d4h`), which columns to show
+(size, modified, mode, owner), the viewer used by `Space` (your editor, `less` or the default app),
+**Empty Trash…**, and **Edit keys…** to change any hotkey.
 
 ![Settings](docs/images/settings.svg)
 
@@ -122,7 +123,7 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |
 | C V R N (F5 F6 F2 F7) | copy, move, rename, new folder |
-| Del (F8), u (Ctrl-Z) | Trash, undo |
+| Del (F8), u (Ctrl-Z), ⇧Del | Trash, undo, empty the Trash (asks first) |
 | . , Ctrl-R, y | hidden files, refresh, copy path |
 | s, ? (F1), q (F10) | settings, help, quit |
 

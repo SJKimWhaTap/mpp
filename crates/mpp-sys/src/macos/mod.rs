@@ -26,7 +26,7 @@ use std::path::Path;
 
 pub use crate::unix::{device, file_id, file_meta, local_time, shell, users};
 pub use fsx::{copy_item, copy_metadata, rename_excl};
-pub use workspace::{open_with_default_app, trash};
+pub use workspace::{empty_trash, open_with_default_app, trash};
 
 /// BSD `UF_HIDDEN` flag (chflags hidden), honored like Finder does.
 const UF_HIDDEN: u32 = 0x0000_8000;

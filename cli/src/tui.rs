@@ -66,6 +66,11 @@ pub enum MenuAction {
     EditorApp,
     ClearEditor,
     EditKeys,
+    /// Show dates as "time ago" (true) or date and time.
+    RelativeDates(bool),
+    /// Turn a list column on or off (`settings::Columns::NAMES`).
+    ToggleColumn(&'static str),
+    EmptyTrash,
     /// A label or separator: not selectable.
     None,
 }
@@ -92,6 +97,8 @@ impl MenuItem {
 pub enum Dialog {
     Confirm { op: PendingOp, sel: usize },
     Trash { paths: Vec<PathBuf>, sel: usize },
+    /// Empty the Trash for good (Cancel is preselected).
+    EmptyTrash { sel: usize },
     ConfirmDefault { file: PathBuf, app: PathBuf, sel: usize },
     Alert { title: String, body: String },
     Help { scroll: u16 },
@@ -129,6 +136,8 @@ pub struct App {
     input_sel: Option<(usize, usize)>,
     pub splash_until: Option<Instant>,
     pub quit: bool,
+    /// The folder last made this process's working directory.
+    cwd: Option<PathBuf>,
     /// A shell command to run in this terminal (editor, pager), then resume.
     pub run_external: Option<String>,
     menu_files: Vec<PathBuf>,
@@ -214,6 +223,7 @@ impl App {
             input_sel: None,
             splash_until: None,
             quit: false,
+            cwd: None,
             run_external: None,
             menu_files: Vec::new(),
             last_click: None,
@@ -223,6 +233,16 @@ impl App {
             input_note: None,
             input_scroll: 0,
             keymap: Keymap::default(),
+        }
+    }
+
+    /// Keep the process's working directory on the active pane's folder, so
+    /// it follows `Tab` and folder changes (commands started from mpp, such
+    /// as the editor, start there too).
+    pub fn sync_cwd(&mut self) {
+        let dir = self.st.pane().dir();
+        if self.cwd.as_deref() != Some(dir) && std::env::set_current_dir(dir).is_ok() {
+            self.cwd = Some(dir.to_path_buf());
         }
     }
 
@@ -498,6 +518,12 @@ impl App {
     }
 
     pub fn settings_menu(&mut self) {
+        self.settings_menu_at(None);
+    }
+
+    /// The settings menu; `sel` keeps the highlighted row when it is opened
+    /// again after a toggle.
+    fn settings_menu_at(&mut self, sel: Option<usize>) {
         let on = |l: Lang| if i18n::lang() == l { "  ●" } else { "" };
         let editor = match &self.st.settings.editor {
             Some(Editor::App(p)) => apps::app_name(p),
@@ -517,9 +543,33 @@ impl App {
             MenuItem::new(tr("  앱으로 지정…", "  Use an application…", "  アプリを指定…", "  使用应用…"), MenuAction::EditorApp),
             MenuItem::new(tr("  해제", "  Clear", "  解除", "  清除"), MenuAction::ClearEditor),
             MenuItem::sep(),
+        ]);
+        let rel = self.st.settings.relative_dates;
+        let dot = |b: bool| if b { "  ●" } else { "" };
+        items.push(MenuItem::new(tr("날짜 표시", "Dates", "日付の表示", "日期显示"), MenuAction::None));
+        items.push(MenuItem::new(format!("{}{}", tr("  날짜와 시간 (12/20 22:20)", "  Date and time (12/20 22:20)", "  日付と時刻 (12/20 22:20)", "  日期和时间 (12/20 22:20)"), dot(!rel)), MenuAction::RelativeDates(false)));
+        items.push(MenuItem::new(format!("{}{}", tr("  지난 시간 (3d4h)", "  Time ago (3d4h)", "  経過時間 (3d4h)", "  距今时间 (3d4h)"), dot(rel)), MenuAction::RelativeDates(true)));
+        items.push(MenuItem::sep());
+        items.push(MenuItem::new(tr("표시할 칸", "Columns", "表示する列", "显示的列"), MenuAction::None));
+        let cols = self.st.settings.columns;
+        for name in crate::settings::Columns::NAMES {
+            if name == "owner" && !mpp_sys::users::SHOW_OWNER {
+                continue;
+            }
+            let label = match name {
+                "size" => tr("크기", "Size", "サイズ", "大小"),
+                "date" => tr("수정일", "Modified", "更新日", "修改日期"),
+                "mode" => tr("권한", "Mode", "権限", "权限"),
+                _ => tr("소유자", "Owner", "所有者", "所有者"),
+            };
+            items.push(MenuItem::new(format!("  [{}] {label}", if cols.get(name) { "x" } else { " " }), MenuAction::ToggleColumn(name)));
+        }
+        items.extend(vec![
+            MenuItem::sep(),
+            MenuItem::new(tr("휴지통 비우기…", "Empty Trash…", "ゴミ箱を空にする…", "清空回收站…"), MenuAction::EmptyTrash),
             MenuItem::new(tr("단축키 편집… (저장하면 바로 적용)", "Edit keys… (applied on save)", "キーを編集… (保存すると適用)", "编辑快捷键…（保存即生效）"), MenuAction::EditKeys),
         ]);
-        let sel = items.iter().position(MenuItem::selectable).unwrap_or(0);
+        let sel = sel.filter(|&i| items.get(i).is_some_and(MenuItem::selectable)).unwrap_or_else(|| items.iter().position(MenuItem::selectable).unwrap_or(0));
         self.dialog = Some(Dialog::Menu { title: tr("설정", "Settings", "設定", "设置").into(), items, sel, at: None });
     }
 
@@ -552,10 +602,16 @@ impl App {
         items.push(MenuItem::new(tr("새 폴더", "New folder", "新規フォルダ", "新建文件夹"), MenuAction::Cmd(Command::NewFolder)));
         items.push(MenuItem::new(tr("상위 폴더", "Enclosing folder", "親フォルダ", "上级文件夹"), MenuAction::Cmd(Command::Parent)));
         items.push(MenuItem::new(tr("새로고침", "Refresh", "更新", "刷新"), MenuAction::Cmd(Command::Refresh)));
+        items.push(MenuItem::sep());
+        items.push(MenuItem::new(tr("휴지통 비우기…", "Empty Trash…", "ゴミ箱を空にする…", "清空回收站…"), MenuAction::EmptyTrash));
         self.dialog = Some(Dialog::Menu { title: String::new(), items, sel: 0, at: Some(at) });
     }
 
     fn activate_menu(&mut self, action: MenuAction) {
+        let was_sel = match &self.dialog {
+            Some(Dialog::Menu { sel, .. }) => Some(*sel),
+            _ => None,
+        };
         self.dialog = None;
         match action {
             MenuAction::Cmd(c) => self.run(c),
@@ -587,7 +643,34 @@ impl App {
                 self.apply(fx);
             }
             MenuAction::EditKeys => self.edit_keys(),
+            MenuAction::RelativeDates(on) => {
+                self.st.settings.relative_dates = on;
+                self.st.settings.save();
+                self.settings_menu_at(was_sel);
+            }
+            MenuAction::ToggleColumn(name) => {
+                self.st.settings.columns.toggle(name);
+                self.st.settings.save();
+                self.settings_menu_at(was_sel);
+            }
+            MenuAction::EmptyTrash => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
             MenuAction::None => {}
+        }
+    }
+
+    fn empty_trash(&mut self) {
+        // Tests drive this dialog; they must never empty the real Trash.
+        let result = if cfg!(test) { Err(std::io::Error::other("not in tests")) } else { mpp_sys::empty_trash() };
+        match result {
+            Ok(()) => {
+                // What was trashed is gone: it can no longer be put back.
+                if matches!(self.st.undo, Some((mpp_fs::Undo::Trashed(_), _))) {
+                    self.st.undo = None;
+                }
+                self.st.message = tr("휴지통을 비웠습니다", "Trash emptied", "ゴミ箱を空にしました", "已清空回收站").into();
+                self.st.reload_all();
+            }
+            Err(e) => self.alert(tr("휴지통을 비울 수 없습니다", "Cannot empty the Trash", "ゴミ箱を空にできません", "无法清空回收站"), &e.to_string()),
         }
     }
 
@@ -618,6 +701,7 @@ impl App {
             }
             Dialog::Trash { .. } => vec![tr("휴지통으로 이동", "Move to Trash", "ゴミ箱に入れる", "移到回收站").into(), tr("취소", "Cancel", "キャンセル", "取消").into()],
             Dialog::ConfirmDefault { .. } => vec![tr("기본 앱으로 지정", "Set as Default", "既定にする", "设为默认").into(), tr("취소", "Cancel", "キャンセル", "取消").into()],
+            Dialog::EmptyTrash { .. } => vec![tr("휴지통 비우기", "Empty Trash", "空にする", "清空").into(), tr("취소", "Cancel", "キャンセル", "取消").into()],
             Dialog::Alert { .. } => vec![tr("확인", "OK", "OK", "确定").into()],
             _ => vec![],
         }
@@ -641,6 +725,7 @@ impl App {
                 self.apply(fx);
             }
             Dialog::ConfirmDefault { file, app, .. } => self.set_default(&file, &app),
+            Dialog::EmptyTrash { .. } => self.empty_trash(),
             _ => {}
         }
     }
@@ -666,6 +751,7 @@ impl App {
                 Some(Action::Cmd(c)) => self.run(c),
                 Some(Action::Quit) => self.quit = true,
                 Some(Action::Settings) => self.settings_menu(),
+                Some(Action::EmptyTrash) => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
                 Some(Action::Input(_)) | None => {}
             }
         }
@@ -711,7 +797,7 @@ impl App {
             _ => {
                 let n = Self::buttons(d).len();
                 let sel = match d {
-                    Dialog::Confirm { sel, .. } | Dialog::Trash { sel, .. } | Dialog::ConfirmDefault { sel, .. } => Some(sel),
+                    Dialog::Confirm { sel, .. } | Dialog::Trash { sel, .. } | Dialog::ConfirmDefault { sel, .. } | Dialog::EmptyTrash { sel } => Some(sel),
                     _ => None,
                 };
                 match ev.code {
@@ -1053,13 +1139,14 @@ impl App {
         // added in priority order while they fit: size, date, then
         // permissions and owner (wide panes only). The info line above the
         // status shows all of them for the active pane's cursor row.
-        let cols_on = columns_for(w);
+        let cols_on = columns_for(w, self.st.settings.columns);
+        let rel = self.st.settings.relative_dates;
         let name_w = w.saturating_sub(2 + cols_on.iter().map(|c| c.width() + 1).sum::<usize>());
         let cols = Rect { y: area.y + 1, height: 1, ..area };
         let mut ch = format!("  {}", fit(tr("이름", "Name", "名前", "名称"), name_w));
         for c in &cols_on {
             ch.push(' ');
-            ch += &c.title();
+            ch += &c.title(rel);
         }
         f.render_widget(Paragraph::new(fit(&ch, w)).style(Style::new().fg(Color::DarkGray).add_modifier(Modifier::UNDERLINED)), cols);
 
@@ -1123,7 +1210,8 @@ impl App {
                         // A date with the year (not this year) is a shade quieter
                         // than one with the time, so recent items stand out.
                         let st = if plain && crate::format::other_year(e.modified) { style.remove_modifier(Modifier::BOLD).fg(Color::Gray) } else { style.remove_modifier(Modifier::BOLD) };
-                        (fit(&crate::format::modified(e.modified), crate::format::date_width()), st)
+                        let text = if rel { right(&crate::format::age(e.modified), crate::format::date_width()) } else { fit(&crate::format::modified(e.modified), crate::format::date_width()) };
+                        (text, st)
                     }
                     Col::Mode => (e.mode_string(), if plain { Style::new().fg(Color::DarkGray) } else { style.remove_modifier(Modifier::BOLD) }),
                     Col::Owner => {
@@ -1325,11 +1413,21 @@ impl App {
                             },
                         )
                     }
+                    Dialog::EmptyTrash { .. } => (
+                        tr("휴지통을 비울까요?", "Empty the Trash?", "ゴミ箱を空にしますか?", "清空回收站？").into(),
+                        tr(
+                            "휴지통의 모든 항목이 완전히 삭제됩니다.\n되돌릴 수 없습니다.",
+                            "Everything in the Trash will be deleted for good.\nThis cannot be undone.",
+                            "ゴミ箱のすべての項目が完全に削除されます。\n元に戻せません。",
+                            "回收站中的所有项目将被永久删除。\n此操作无法撤销。",
+                        )
+                        .into(),
+                    ),
                     Dialog::Alert { title, body } => (title.clone(), body.clone()),
                     _ => return,
                 };
                 let sel = match d {
-                    Dialog::Confirm { sel, .. } | Dialog::Trash { sel, .. } | Dialog::ConfirmDefault { sel, .. } => *sel,
+                    Dialog::Confirm { sel, .. } | Dialog::Trash { sel, .. } | Dialog::ConfirmDefault { sel, .. } | Dialog::EmptyTrash { sel } => *sel,
                     _ => 0,
                 };
                 self.draw_box(f, area, &title, &body, &Self::buttons(d), sel);
@@ -1469,15 +1567,18 @@ impl App {
         let inner = block.inner(r);
         f.render_widget(block, r);
         let w = inner.width as usize;
+        // On a short screen the list scrolls so the selected row stays visible.
+        let rows = inner.height as usize;
+        let top = if sel >= rows { sel + 1 - rows } else { 0 };
         let mut lines = Vec::new();
-        for (i, it) in items.iter().enumerate().take(inner.height as usize) {
+        for (i, it) in items.iter().enumerate().skip(top).take(rows) {
             let line = if it.label.is_empty() {
                 Line::from(Span::styled("─".repeat(w), Style::new().fg(Color::DarkGray)))
             } else if !it.selectable() {
                 Line::from(Span::styled(fit(&format!(" {}", it.label), w), Style::new().fg(Color::DarkGray)))
             } else {
                 let st = if i == sel { Style::new().bg(ACCENT).fg(Color::White) } else { Style::new() };
-                self.hits.choices.push((Rect { x: inner.x, y: inner.y + i as u16, width: inner.width, height: 1 }, i));
+                self.hits.choices.push((Rect { x: inner.x, y: inner.y + (i - top) as u16, width: inner.width, height: 1 }, i));
                 Line::from(Span::styled(fit(&format!(" {}", nfc(&it.label)), w), st))
             };
             lines.push(line);
@@ -1510,9 +1611,11 @@ impl Col {
         }
     }
 
-    fn title(self) -> String {
+    /// `rel`: dates are shown as time ago.
+    fn title(self, rel: bool) -> String {
         match self {
             Col::Size => right(tr("크기", "Size", "サイズ", "大小"), 8),
+            Col::Date if rel => right(tr("지난 시간", "Age", "経過", "距今"), crate::format::date_width()),
             Col::Date => fit(tr("수정일", "Modified", "更新日", "修改日期"), crate::format::date_width()),
             Col::Mode => fit(tr("권한", "Mode", "権限", "权限"), 10),
             Col::Owner => fit(tr("소유자", "Owner", "所有者", "所有者"), OWNER_W),
@@ -1520,14 +1623,24 @@ impl Col {
     }
 }
 
-/// Which columns fit in a pane `w` cells wide. Size and date need the name
-/// to keep NAME_MIN cells; permissions and owner need NAME_MIN_WIDE.
-fn columns_for(w: usize) -> Vec<Col> {
+/// Which of the columns turned on in settings fit in a pane `w` cells wide.
+/// Size and date need the name to keep NAME_MIN cells; permissions and
+/// owner need NAME_MIN_WIDE.
+fn columns_for(w: usize, wanted: crate::settings::Columns) -> Vec<Col> {
     let mut on = Vec::new();
     let mut used = 2;
     for (c, min) in [(Col::Size, NAME_MIN), (Col::Date, NAME_MIN), (Col::Mode, NAME_MIN_WIDE), (Col::Owner, NAME_MIN_WIDE)] {
         if c == Col::Owner && !mpp_sys::users::SHOW_OWNER {
             break;
+        }
+        let want = match c {
+            Col::Size => wanted.size,
+            Col::Date => wanted.date,
+            Col::Mode => wanted.mode,
+            Col::Owner => wanted.owner,
+        };
+        if !want {
+            continue;
         }
         if w >= used + c.width() + 1 + min {
             used += c.width() + 1;
@@ -1786,6 +1899,82 @@ mod tests {
 
     fn click(a: &mut App, x: u16, y: u16, mods: KeyModifiers, b: MouseButton) {
         a.on_mouse(MouseEvent { kind: MouseEventKind::Down(b), column: x, row: y, modifiers: mods });
+    }
+
+    #[test]
+    fn settings_turn_columns_and_time_ago_on_and_off() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        let s = render_at(&mut a, 140, 16);
+        assert!(s.contains("Modified") && s.contains("Size"));
+        // Open settings, pick "[x] Size": the column goes, the menu stays on that row.
+        key(&mut a, TK::Char('s'));
+        let pick = |a: &mut App, want: &dyn Fn(&MenuAction) -> bool| {
+            let Some(Dialog::Menu { items, sel, .. }) = &mut a.dialog else { panic!("no menu") };
+            *sel = items.iter().position(|i| want(&i.action)).unwrap();
+            let at = *sel;
+            key(a, TK::Enter);
+            at
+        };
+        let at = pick(&mut a, &|x| matches!(x, MenuAction::ToggleColumn("size")));
+        assert!(!a.st.settings.columns.size);
+        assert!(matches!(a.dialog, Some(Dialog::Menu { sel, .. }) if sel == at));
+        // Time ago: the date column becomes "Age" with compact ages.
+        pick(&mut a, &|x| matches!(x, MenuAction::RelativeDates(true)));
+        assert!(a.st.settings.relative_dates);
+        key(&mut a, TK::Esc);
+        let s = render_at(&mut a, 140, 16);
+        assert!(!s.contains("Size") && !s.contains("Modified") && s.contains("Age"), "{s}");
+        let row = s.lines().find(|l| l.contains("결제-api.log")).unwrap();
+        assert!(row.split_whitespace().any(|w| w.ends_with('s') && w.starts_with(|c: char| c.is_ascii_digit())), "{row}");
+        // And back.
+        key(&mut a, TK::Char('s'));
+        pick(&mut a, &|x| matches!(x, MenuAction::RelativeDates(false)));
+        pick(&mut a, &|x| matches!(x, MenuAction::ToggleColumn("size")));
+        key(&mut a, TK::Esc);
+        let s = render_at(&mut a, 140, 16);
+        assert!(s.contains("Modified") && s.contains("Size"));
+    }
+
+    #[test]
+    fn long_menus_scroll_to_the_selection() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        key(&mut a, TK::Char('s'));
+        // Select the last item on a 16-row screen: it must be drawn and clickable.
+        if let Some(Dialog::Menu { items, sel, .. }) = &mut a.dialog {
+            *sel = items.iter().rposition(MenuItem::selectable).unwrap();
+        }
+        let s = render_at(&mut a, 100, 16);
+        assert!(s.contains("Edit keys"), "{s}");
+        let last = match &a.dialog {
+            Some(Dialog::Menu { sel, .. }) => *sel,
+            _ => unreachable!(),
+        };
+        assert!(a.hits.choices.iter().any(|(_, i)| *i == last));
+    }
+
+    #[test]
+    fn empty_trash_asks_with_cancel_first() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        // Plain Delete still moves to the Trash (after asking).
+        key(&mut a, TK::Delete);
+        assert!(matches!(a.dialog, Some(Dialog::Trash { .. })));
+        key(&mut a, TK::Esc);
+        a.on_key(KeyEvent::new(TK::Delete, KeyModifiers::SHIFT));
+        assert!(matches!(a.dialog, Some(Dialog::EmptyTrash { sel: 1 })));
+        let s = render_at(&mut a, 140, 16);
+        assert!(s.contains("Empty the Trash?") && s.contains("cannot be undone"), "{s}");
+        // Enter on the preselected Cancel closes it.
+        key(&mut a, TK::Enter);
+        assert!(a.dialog.is_none());
+        // Choosing "Empty Trash" reaches the OS call, which test builds
+        // refuse, so the real Trash is never touched here.
+        a.on_key(KeyEvent::new(TK::Delete, KeyModifiers::SHIFT));
+        key(&mut a, TK::Left);
+        key(&mut a, TK::Enter);
+        assert!(matches!(&a.dialog, Some(Dialog::Alert { body, .. }) if body.contains("not in tests")));
     }
 
     #[test]
@@ -2184,11 +2373,17 @@ mod tests {
     #[test]
     fn mode_and_owner_columns_only_when_wide() {
         crate::i18n::set_lang(crate::i18n::Lang::Ko);
-        assert_eq!(columns_for(30), vec![]);
-        assert_eq!(columns_for(55), vec![Col::Size, Col::Date]);
-        assert_eq!(columns_for(70), vec![Col::Size, Col::Date, Col::Mode]);
+        let all = crate::settings::Columns::default();
+        assert_eq!(columns_for(30, all), vec![]);
+        assert_eq!(columns_for(55, all), vec![Col::Size, Col::Date]);
+        assert_eq!(columns_for(70, all), vec![Col::Size, Col::Date, Col::Mode]);
         let wide = if mpp_sys::users::SHOW_OWNER { vec![Col::Size, Col::Date, Col::Mode, Col::Owner] } else { vec![Col::Size, Col::Date, Col::Mode] };
-        assert_eq!(columns_for(90), wide);
+        assert_eq!(columns_for(90, all), wide);
+        // Columns turned off in settings are skipped; the rest still fit by width.
+        let no_size_mode = crate::settings::Columns { size: false, mode: false, ..all };
+        assert_eq!(columns_for(40, no_size_mode), vec![Col::Date]);
+        let owner = if mpp_sys::users::SHOW_OWNER { vec![Col::Date, Col::Owner] } else { vec![Col::Date] };
+        assert_eq!(columns_for(90, no_size_mode), owner);
         let (_t, mut a) = app();
         let me = mpp_sys::users::user_name(mpp_sys::users::current_uid());
         // Two 50-cell panes: no mode column, but the info line has it all,
@@ -2357,7 +2552,7 @@ mod tests {
         // Settings, then the same screen in other languages.
         let mut a = fresh();
         key(&mut a, TK::Char('s'));
-        shot(&mut a, "settings", w, h);
+        shot(&mut a, "settings", w, 30);
         for (l, name) in [(Lang::Ko, "korean"), (Lang::Ja, "japanese"), (Lang::Zh, "chinese")] {
             set_lang(l);
             let mut a = fresh();

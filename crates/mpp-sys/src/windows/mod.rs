@@ -78,6 +78,19 @@ pub fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
     Ok(None)
 }
 
+/// Empty the Recycle Bin on every drive, for good. Cannot be undone.
+pub fn empty_trash() -> io::Result<()> {
+    use windows_sys::Win32::UI::Shell::{SHEmptyRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND};
+    // SAFETY: no owner window, all drives (null root), flags only.
+    let hr = unsafe { SHEmptyRecycleBinW(std::ptr::null_mut(), std::ptr::null(), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) };
+    // E_UNEXPECTED: the bin was already empty.
+    if hr >= 0 || hr as u32 == 0x8000_FFFF {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("Recycle Bin refused (code {:#x})", hr as u32)))
+    }
+}
+
 /// The item is on a network drive (mapped or UNC).
 fn is_remote(abs: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumePathNameW};

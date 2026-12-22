@@ -26,7 +26,7 @@ use std::fs::Metadata;
 pub use crate::unix::{device, file_id, file_meta, local_time, shell, users};
 pub use apps::open_with_default_app;
 pub use fsx::{copy_item, copy_metadata, rename_excl};
-pub use trash::{trash, trash_restored};
+pub use trash::{empty_trash, trash, trash_restored};
 
 /// Dot files are hidden (Linux has no hidden flag).
 pub fn is_hidden(name: &str, _meta: &Metadata) -> bool {

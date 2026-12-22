@@ -5,6 +5,18 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Added
+- Empty Trash (`⇧Del`, right-click menu, settings), confirmed with Cancel preselected.
+- Settings: dates as "time ago" (`5d4h`, `2y3mo`), and which columns to show (size, modified, mode, owner).
+- mpp's working directory follows the active pane.
+
+### Changed
+- Korean dates as `2025/12/20` and `12/20 22:20`.
+- Dates from other years are a shade grayer than this year's.
+- Long menus scroll to the selected item on small screens.
+
 ## [0.1.0] - 2026-12-21
 
 First public release.

@@ -72,6 +72,39 @@ pub fn other_year(t: Option<SystemTime>) -> bool {
     mpp_sys::local_time(SystemTime::now()).is_some_and(|n| n.year != lt.year)
 }
 
+/// How long ago, compact: the two largest units of y, mo, d, h, m, s
+/// (`2y3mo`, `5d4h`, `3m20s`, `0s`). A time in the future gets a `+`.
+pub fn age(t: Option<SystemTime>) -> String {
+    let Some(t) = t else { return String::new() };
+    match SystemTime::now().duration_since(t) {
+        Ok(d) => age_secs(d.as_secs()),
+        Err(e) => format!("+{}", age_secs(e.duration().as_secs())),
+    }
+}
+
+fn age_secs(mut s: u64) -> String {
+    const UNITS: [(&str, u64); 6] = [("y", 365 * 86_400), ("mo", 30 * 86_400), ("d", 86_400), ("h", 3_600), ("m", 60), ("s", 1)];
+    let mut out = String::new();
+    let mut parts = 0;
+    for (name, len) in UNITS {
+        let n = s / len;
+        // After the first unit, the next one is shown even when 0 (`1h0m`)
+        // so the precision does not jump around.
+        if n > 0 || parts == 1 {
+            out += &format!("{n}{name}");
+            s %= len;
+            parts += 1;
+            if parts == 2 {
+                break;
+            }
+        }
+    }
+    if out.is_empty() {
+        out = "0s".into();
+    }
+    out
+}
+
 /// Full date and time for the info line.
 pub fn full_time(t: Option<SystemTime>) -> String {
     t.and_then(mpp_sys::local_time).map(|lt| long_date(&lt, lang())).unwrap_or_default()
@@ -175,5 +208,19 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn ages_are_compact() {
+        assert_eq!(age_secs(0), "0s");
+        assert_eq!(age_secs(42), "42s");
+        assert_eq!(age_secs(200), "3m20s");
+        assert_eq!(age_secs(3_600), "1h0m");
+        assert_eq!(age_secs(5 * 86_400 + 4 * 3_600 + 59), "5d4h");
+        assert_eq!(age_secs(40 * 86_400), "1mo10d");
+        assert_eq!(age_secs(2 * 365 * 86_400 + 95 * 86_400), "2y3mo");
+        assert_eq!(age_secs(99 * 365 * 86_400 + 11 * 30 * 86_400), "99y11mo");
+        // Fits the 11-cell date column even for absurd ages.
+        assert!(age_secs(9_999 * 365 * 86_400 + 11 * 30 * 86_400).len() <= 11);
     }
 }

@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "mpp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mpp-core",
  "mpp-fs",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "mpp-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "unicode-normalization",
@@ -783,7 +783,7 @@ dependencies = [
 
 [[package]]
 name = "mpp-fs"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "mpp-core",
  "mpp-sys",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "mpp-sys"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "block2",
  "libc",

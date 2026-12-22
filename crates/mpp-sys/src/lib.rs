@@ -49,7 +49,7 @@ mod windows;
 use windows as os;
 
 pub use os::{apps, clipboard, dirs, shell, users};
-pub use os::{copy_item, copy_metadata, rename_excl, trash, trash_restored};
+pub use os::{copy_item, copy_metadata, empty_trash, rename_excl, trash, trash_restored};
 pub use os::{device, file_id, file_meta, is_hidden, local_time, open_with_default_app, preferred_languages};
 
 /// The OS name shown to users and used in file names ("macos", "linux", "windows").

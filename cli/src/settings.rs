@@ -14,7 +14,8 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-//! User settings: UI language and the preferred editor used by Space (보기).
+//! User settings: UI language, the editor used by Space, how dates are
+//! shown and which list columns are on.
 //! Stored as `key=value` lines next to the session file.
 
 use std::path::{Path, PathBuf};
@@ -29,11 +30,53 @@ pub enum Editor {
     Command(String),
 }
 
+/// Optional list columns (the name is always shown).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Columns {
+    pub size: bool,
+    pub date: bool,
+    pub mode: bool,
+    pub owner: bool,
+}
+
+impl Default for Columns {
+    fn default() -> Self {
+        Columns { size: true, date: true, mode: true, owner: true }
+    }
+}
+
+impl Columns {
+    pub const NAMES: [&'static str; 4] = ["size", "date", "mode", "owner"];
+
+    pub fn get(&self, name: &str) -> bool {
+        match name {
+            "size" => self.size,
+            "date" => self.date,
+            "mode" => self.mode,
+            "owner" => self.owner,
+            _ => false,
+        }
+    }
+
+    pub fn toggle(&mut self, name: &str) {
+        match name {
+            "size" => self.size = !self.size,
+            "date" => self.date = !self.date,
+            "mode" => self.mode = !self.mode,
+            "owner" => self.owner = !self.owner,
+            _ => {}
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     /// None: follow the system language.
     pub lang: Option<Lang>,
     pub editor: Option<Editor>,
+    /// Show how long ago (`3d4h`) instead of the date and time.
+    pub relative_dates: bool,
+    pub columns: Columns,
 }
 
 pub fn path() -> Option<PathBuf> {
@@ -49,6 +92,11 @@ impl Settings {
                 "lang" => s.lang = Lang::from_code(v),
                 "editor_app" if !v.trim().is_empty() => s.editor = Some(Editor::App(PathBuf::from(v.trim()))),
                 "editor_cmd" if !v.trim().is_empty() => s.editor = Some(Editor::Command(v.trim().to_string())),
+                "dates" => s.relative_dates = v.trim() == "relative",
+                "columns" => {
+                    let on: Vec<&str> = v.split(',').map(str::trim).collect();
+                    s.columns = Columns { size: on.contains(&"size"), date: on.contains(&"date"), mode: on.contains(&"mode"), owner: on.contains(&"owner") };
+                }
                 _ => {}
             }
         }
@@ -65,6 +113,13 @@ impl Settings {
             Some(Editor::Command(c)) => out += &format!("editor_cmd={c}\n"),
             None => {}
         }
+        if self.relative_dates {
+            out += "dates=relative\n";
+        }
+        if self.columns != Columns::default() {
+            let on: Vec<&str> = Columns::NAMES.into_iter().filter(|n| self.columns.get(n)).collect();
+            out += &format!("columns={}\n", on.join(","));
+        }
         out
     }
 
@@ -73,6 +128,10 @@ impl Settings {
     }
 
     pub fn save(&self) {
+        // Tests change settings through the UI; never touch the real file.
+        if cfg!(test) {
+            return;
+        }
         if let Some(p) = path() {
             if let Some(dir) = p.parent() {
                 let _ = std::fs::create_dir_all(dir);
@@ -98,10 +157,16 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let s = Settings { lang: Some(Lang::En), editor: Some(Editor::Command("nvim -R".into())) };
+        let s = Settings { lang: Some(Lang::En), editor: Some(Editor::Command("nvim -R".into())), ..Default::default() };
         assert_eq!(Settings::parse(&s.render()), s);
-        let a = Settings { lang: None, editor: Some(Editor::App("/Applications/BBEdit.app".into())) };
+        let a = Settings { lang: None, editor: Some(Editor::App("/Applications/BBEdit.app".into())), ..Default::default() };
         assert_eq!(Settings::parse(&a.render()), a);
+        // Dates and columns; an old file without them keeps the defaults.
+        let c = Settings { relative_dates: true, columns: Columns { size: true, date: false, mode: true, owner: false }, ..Default::default() };
+        assert_eq!(c.render(), "dates=relative\ncolumns=size,mode\n");
+        assert_eq!(Settings::parse(&c.render()), c);
+        assert_eq!(Settings::parse("lang=ko\n").columns, Columns::default());
+        assert_eq!(Settings::parse("columns=\n").columns, Columns { size: false, date: false, mode: false, owner: false });
     }
 
     #[test]

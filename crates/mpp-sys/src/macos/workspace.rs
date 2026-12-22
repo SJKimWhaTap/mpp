@@ -45,6 +45,27 @@ pub fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
     Ok(Some(in_trash))
 }
 
+/// Empty the Trash for good, through Finder (which also empties the Trash
+/// folders on other volumes). Cannot be undone. The first time, macOS asks
+/// whether the terminal may control Finder.
+pub fn empty_trash() -> io::Result<()> {
+    let out = std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", "tell application \"Finder\" to empty trash"])
+        .stdin(std::process::Stdio::null())
+        .output()?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let err = String::from_utf8_lossy(&out.stderr);
+    if err.contains("-1743") {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "not allowed to control Finder (System Settings > Privacy & Security > Automation)",
+        ));
+    }
+    Err(io::Error::other(err.trim().to_string()))
+}
+
 /// Open a file with its default macOS application (an app bundle is
 /// launched). Returns false if the system refused.
 pub fn open_with_default_app(path: &Path) -> bool {

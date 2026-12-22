@@ -144,11 +144,14 @@ fn run(app: &mut tui::App) -> std::io::Result<()> {
     }));
     let result = (|| -> std::io::Result<()> {
         while !app.quit {
+            app.sync_cwd();
             term.draw(|f| app.draw(f))?;
             let timeout = match app.splash_until {
                 Some(t) => t.saturating_duration_since(Instant::now()).max(Duration::from_millis(10)),
                 // A running find fills its list in the background: redraw often.
                 None if app.searching() => Duration::from_millis(100),
+                // "Time ago" dates count seconds.
+                None if app.st.settings.relative_dates => Duration::from_secs(1),
                 None => Duration::from_secs(3600),
             };
             if event::poll(timeout)? {
