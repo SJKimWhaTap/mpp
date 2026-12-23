@@ -75,7 +75,8 @@ mpp
 | Linux | `$XDG_CONFIG_HOME/mpp` (default `~/.config/mpp`) |
 | Windows | `%APPDATA%\mpp` |
 
-It holds `settings` (language, editor), `keys` (hotkeys) and `session` (last folders). `mpp --keys` prints the keys file path.
+It holds `settings` (language, editor, columns), `keys.ini` (hotkeys; `keys` before 0.1.9, renamed on the first start)
+and `session` (last folders and pane layout). `mpp --keys` prints the keys file path.
 
 ## Linux notes
 
