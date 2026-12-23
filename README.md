@@ -23,7 +23,7 @@ mpp is an independent implementation and is not affiliated with MDIR.
 ## Features
 
 - Two panes; cursor and checks are separate (check with `M`, act on checked items or the cursor row).
-- Copy / move to the other pane (always confirmed), rename, new folder, move to Trash, **undo**.
+- Copy / move to the other pane (always confirmed), rename, new folder, permissions (chmod), move to Trash, **undo**.
   File operations never overwrite silently: no-replace renames, exclusive creates, identity checks before every step.
 - `/` filters the current folder as you type; `f` **finds** by part of a name in all subfolders (in the background).
 - Open with the default app (`Enter`), choose another app and set it as the default (`o`),
@@ -50,7 +50,7 @@ their total size and where `C` / `V` would send them.
 
 `C` copies and `V` moves the checked items to the other pane. A dialog shows what goes where; `Enter`
 confirms, `Esc` cancels. Nothing is overwritten silently: if a name already exists, mpp asks.
-`u` undoes the last copy, move, rename, new folder or Trash.
+`u` undoes the last copy, move, rename, new folder, permission change or Trash.
 
 ![Move 3 items to the other pane](docs/images/move.svg)
 
@@ -117,6 +117,7 @@ language's style. Choose another in settings; it is remembered.
 | Find a file somewhere below | `f`, type part of the name, `Enter`, then `Enter` on a result to go there |
 | Undo a mistake | `u` (or `Ctrl-Z`); moving to Trash can be undone on macOS and Linux (on Windows, restore from the Recycle Bin) |
 | Rename | `R` (or `F2`), edit, `Enter` |
+| Make a script executable, or close files to others | `p`, type `u+x` (or `755`, `go-rwx`; `-R 755` for a folder and everything inside), `Enter` |
 | Open with another app, and make it the default | `o`, pick the app, answer "Always open … files with it?" (macOS, Linux) |
 | Copy the full path of a file | `y`, or click the path bar at the top and copy |
 | Jump to a folder by path | `g` (or click the path bar), type or paste, `Enter` |
@@ -138,6 +139,7 @@ More in the [usage guide](docs/USAGE.md), including the mouse, the input line an
 | M, Ctrl-A, Esc | check, check all, release one layer |
 | /, f, g | filter, find, edit path |
 | C V R N (F5 F6 F2 F7) | copy, move, rename, new folder |
+| p | permissions (chmod) |
 | ⌫ (Mac delete), d, ⌥⌫, Del (F8) | Trash (asks first) |
 | u (Ctrl-Z) | undo |
 | ⌥⇧⌫, ⇧Del | empty the Trash (asks first) |

@@ -90,6 +90,8 @@ pub enum Command {
     TwoPanes,
     /// Two panes, the active one two thirds wide.
     WidePane,
+    /// Change permissions of the targets.
+    Chmod,
     ToggleCheck,
     CheckAll,
     Escape,

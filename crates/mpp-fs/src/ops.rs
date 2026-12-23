@@ -194,6 +194,8 @@ pub enum Undo {
     Trashed(Vec<(PathBuf, PathBuf, FileId)>),
     /// Folder to trash if still empty.
     CreatedFolder(PathBuf, FileId),
+    /// (path, permission bits before, identity): set them back.
+    Modes(Vec<(PathBuf, u32, FileId)>),
 }
 
 /// Identity of whatever is at `path` now (links not followed).
@@ -527,6 +529,25 @@ pub fn undo(record: &Undo, trash: &dyn Trash) -> (Report, Option<Undo>) {
                 }
             }
             (!left.is_empty()).then_some(Undo::Copied(left))
+        }
+        Undo::Modes(items) => {
+            let mut left = Vec::new();
+            // Last changed first: a folder closed after its contents opens first.
+            for (p, old, id) in items.iter().rev() {
+                if id_at(p) != Some(*id) {
+                    report.skipped.push((p.clone(), SkipReason::Changed));
+                    continue;
+                }
+                match crate::perms::set_mode(p, *old) {
+                    Ok(()) => report.done.push((p.clone(), p.clone())),
+                    Err(e) => {
+                        report.failed.push((p.clone(), e.to_string()));
+                        left.push((p.clone(), *old, *id));
+                    }
+                }
+            }
+            left.reverse();
+            (!left.is_empty()).then_some(Undo::Modes(left))
         }
         Undo::CreatedFolder(dir, id) => {
             let empty = fs::read_dir(dir).map(|mut it| it.next().is_none()).unwrap_or(false);

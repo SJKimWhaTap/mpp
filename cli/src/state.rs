@@ -40,6 +40,8 @@ pub enum InputKind {
     Path,
     Rename { path: PathBuf },
     NewFolder,
+    /// Permissions for these items.
+    Chmod { paths: Vec<PathBuf> },
     /// Terminal command for the view editor.
     EditorCommand,
     /// Application (name or path) for the view editor.
@@ -429,6 +431,20 @@ impl State {
                     return vec![Effect::ShowInput { text, select: (0, stem) }];
                 }
             }
+            Chmod => {
+                let targets = self.pane().targets();
+                if targets.is_empty() {
+                    return vec![];
+                }
+                // The current mode when all targets share it, as ls shows it in octal.
+                let perm = |e: &mpp_core::Entry| e.mode & 0o7777;
+                let first = perm(targets[0]);
+                let text = if targets.iter().all(|e| perm(e) == first) { format!("{first:03o}") } else { String::new() };
+                let paths = targets.iter().map(|e| e.path.clone()).collect();
+                self.input = Some(InputKind::Chmod { paths });
+                let n = text.len();
+                return vec![Effect::ShowInput { text, select: (0, n) }];
+            }
             NewFolder => {
                 self.input = Some(InputKind::NewFolder);
                 let text = tr("새 폴더", "untitled folder", "名称未設定フォルダ", "未命名文件夹").to_string();
@@ -651,6 +667,42 @@ impl State {
                     }
                 }
             }
+            InputKind::Chmod { paths } => {
+                let t = text.trim();
+                let (recursive, spec) = match t.strip_prefix("-R") {
+                    Some(rest) => (true, rest.trim()),
+                    None => match t.strip_suffix("-R") {
+                        Some(rest) => (true, rest.trim()),
+                        None => (false, t),
+                    },
+                };
+                if spec.is_empty() {
+                    // Nothing typed: nothing to do.
+                } else if !mpp_fs::is_mode(spec) {
+                    self.message = trf!("권한 형식이 아닙니다: {spec} (예: 755, u+x, go-w, a=rX)", "Not a mode: {spec} (e.g. 755, u+x, go-w, a=rX)", "権限の形式ではありません: {spec} (例: 755, u+x, go-w, a=rX)", "不是权限格式：{spec}（例如 755、u+x、go-w、a=rX）");
+                } else {
+                    let entries: Vec<mpp_core::Entry> = paths.iter().filter_map(|p| mpp_fs::entry_for(p).ok()).collect();
+                    let refs: Vec<&mpp_core::Entry> = entries.iter().collect();
+                    let mut report = mpp_fs::chmod(&refs, spec, recursive);
+                    let n = report.done.len();
+                    let items = if n == 1 { "item" } else { "items" };
+                    self.message = if report.failed.is_empty() && report.skipped.is_empty() {
+                        trf!("권한 변경: {n}개 ({spec})", "Permissions changed: {n} {items} ({spec})", "権限を変更: {n} 件 ({spec})", "已更改权限：{n} 项（{spec}）")
+                    } else {
+                        i18n::report_summary(&report, ("권한 변경", "Changed", "権限を変更", "更改权限"))
+                    };
+                    if let Some(u) = report.undo.take() {
+                        self.undo = Some((u, tr("권한 변경", "permissions", "権限の変更", "更改权限").into()));
+                        self.message += tr(" · u 되돌리기", " · u to undo", " · u で元に戻す", " · u 撤销");
+                    }
+                    if let Some((p, err)) = report.failed.first() {
+                        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        self.message += &format!(" · {name}: {err}");
+                    }
+                    self.panes[self.active].clear_checks();
+                    fx.extend(self.reload_all());
+                }
+            }
             InputKind::NewFolder => {
                 let dir = self.pane().dir().to_path_buf();
                 match mpp_fs::new_folder(&dir, text) {
@@ -861,6 +913,32 @@ mod tests {
         s.start_editor_command();
         s.commit_input("less +G");
         assert_eq!(s.settings.editor, Some(Editor::Command("less +G".into())));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn chmod_prefills_the_mode_and_undoes() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_t, mut s) = setup();
+        let dir = s.pane().dir().to_path_buf();
+        let f = dir.join("run.sh");
+        fs::write(&f, "").unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o644)).unwrap();
+        s.reload_all();
+        let i = s.pane().visible_entries().position(|e| e.name == "run.sh").unwrap();
+        s.pane_mut().set_cursor(i);
+        let fx = s.command(Command::Chmod);
+        assert!(fx.iter().any(|e| matches!(e, Effect::ShowInput { text, .. } if text == "644")), "{fx:?}");
+        s.commit_input("u+x");
+        let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&f), 0o744, "{}", s.message);
+        assert!(s.message.contains("u+x"), "{}", s.message);
+        // Not a mode: nothing changes.
+        s.command(Command::Chmod);
+        s.commit_input("hello");
+        assert_eq!(mode(&f), 0o744);
+        s.command(Command::Undo);
+        assert_eq!(mode(&f), 0o644, "{}", s.message);
     }
 
     #[test]

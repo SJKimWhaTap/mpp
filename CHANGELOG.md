@@ -5,6 +5,12 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-22
+
+### Added
+- `p`: change permissions (chmod) of the checked items or the cursor item: octal (`755`) or symbolic (`u+x,go-w`,
+  `a=rX`), `-R` for folder contents, undo with `u`. On Windows it sets or clears read-only.
+
 ## [0.1.7] - 2026-12-22
 
 ### Added

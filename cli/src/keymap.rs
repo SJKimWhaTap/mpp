@@ -138,6 +138,7 @@ pub const ACTIONS: &[ActionDef] = &[
     def("copy", C(K::Copy), "반대편으로 복사", "copy to the other pane", "反対側へコピー", "复制到另一窗格", "c, f5"),
     def("move", C(K::Move), "반대편으로 이동", "move to the other pane", "反対側へ移動", "移动到另一窗格", "v, f6"),
     def("rename", C(K::Rename), "이름 변경", "rename", "名前の変更", "重命名", "r, f2"),
+    def("chmod", C(K::Chmod), "권한 변경 (chmod: 755, u+x,go-w, 폴더 안까지는 -R)", "permissions (chmod: 755, u+x,go-w; -R for folder contents)", "権限の変更 (chmod: 755, u+x,go-w、フォルダの中まで -R)", "更改权限（chmod：755、u+x,go-w，-R 包括文件夹内容）", "p"),
     def("new_folder", C(K::NewFolder), "새 폴더", "new folder", "新規フォルダ", "新建文件夹", "n, f7"),
     def("trash", C(K::Trash), "휴지통으로", "move to Trash", "ゴミ箱へ", "移到回收站", TRASH_KEYS),
     def("undo", C(K::Undo), "되돌리기", "undo", "元に戻す", "撤销", "u, ctrl-z"),

@@ -23,8 +23,10 @@
 
 pub mod listing;
 pub mod ops;
+pub mod perms;
 
 pub use listing::{file_id, entry_for, read_dir};
+pub use perms::{chmod, is_mode, parse_mode};
 pub use ops::{
     execute, new_folder, plan, rename, trash_items, undo, Conflict, OpKind, Plan, PlanError,
     Report, SkipReason, SystemTrash, Trash, Undo, TEMP_PREFIX,

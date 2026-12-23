@@ -69,12 +69,17 @@ Every confirmation shows the names and the count before anything happens.
 | `V` (F6) | move to the other pane |
 | `R` (F2) | rename |
 | `N` (F7) | new folder |
+| `p` | permissions (chmod) of the checked items or the cursor item |
 | `⌫` (Backspace, the Mac `delete` key), `d`, `⌥⌫`, `⌘⌫`, `Del` (F8); on Windows `Del` first | move to Trash (asks first) |
 | `u`, `Ctrl-Z` | undo |
 | `⌥⇧⌫`, `⌘⇧⌫`, `⇧Del` (`⇧⌫` where the terminal tells Shift apart); on Windows `⇧Del` | empty the Trash (asks first, Cancel preselected) |
 | `y` | copy path to the clipboard |
 
 - Copy and move are **always confirmed**; name clashes are counted and you choose to skip or keep both.
+- `p` opens the input line with the current mode in octal (when all targets share one). Type an octal mode (`755`,
+  `0644`) or a symbolic one like `chmod` takes (`u+x`, `go-w`, `a=rX`, `u=rw,go=r`); put `-R` before or after it to
+  change everything inside folders too. Links are left alone. On Windows only read-only exists: it follows the
+  owner's write bit (`444` sets it, `644` clears it). `u` puts the old modes back.
 - mpp **never overwrites silently**: renames fail if the name exists, copies are built under a temporary name first,
   and an item that changed since you confirmed is skipped.
 - **There is no permanent delete key.** Deleting always means the Trash.

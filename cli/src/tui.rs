@@ -1379,6 +1379,7 @@ impl App {
             InputKind::Path => tr("경로:", "Path:", "パス:", "路径："),
             InputKind::Rename { .. } => tr("새 이름:", "New name:", "新しい名前:", "新名称："),
             InputKind::NewFolder => tr("새 폴더:", "New folder:", "新規フォルダ:", "新建文件夹："),
+            InputKind::Chmod { .. } => tr("권한 (755, u+x,go-w, -R 폴더 안까지):", "Permissions (755, u+x,go-w; -R for contents):", "権限 (755, u+x,go-w、-R で中まで):", "权限（755、u+x,go-w，-R 包括内容）："),
             InputKind::EditorCommand => tr("편집기 명령 ({}=파일, 비우면 해제):", "Editor command ({}=file, empty clears):", "エディタのコマンド ({}=ファイル、空欄で解除):", "编辑器命令（{}=文件，留空则清除）："),
             InputKind::EditorApp => tr("편집기 앱 이름 또는 경로:", "Editor app name or path:", "エディタのアプリ名またはパス:", "编辑器应用名称或路径："),
             InputKind::Destination { kind: OpKind::Copy } => tr("복사할 곳:", "Copy to:", "コピー先:", "复制到："),
