@@ -5,6 +5,16 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-22
+
+### Changed
+- The keys file is now `keys.ini`, so editors such as vim and VS Code color it (comments, action names, keys).
+  An existing `keys` file is renamed on the first start.
+- A new keys file lists the default keys commented out, so actions you have not changed follow new defaults. A file
+  written by an older version still pins every action to the keys of that version (for example `trash = delete, f8`
+  from before 0.1.5 keeps Backspace from moving to Trash on macOS and Linux): delete the lines you did not change, or
+  delete the file and let mpp write a new one.
+
 ## [0.1.8] - 2026-12-22
 
 ### Added

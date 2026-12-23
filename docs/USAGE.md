@@ -12,7 +12,7 @@ mpp                      # current folder on the left, last session on the right
 mpp ~/Downloads          # a folder
 mpp ~/Downloads ~/Work   # both panes
 mpp ./server.log         # its folder, cursor on the file
-mpp --keys               # path of your keys file (created with the defaults)
+mpp --keys               # path of your keys file, keys.ini (created with the defaults commented out)
 mpp --version
 ```
 
@@ -171,7 +171,9 @@ or a GUI app. `Space` then opens text there.
   when there is room next to the folder's longest name (at least 12, at most 32 cells for names); one that has no
   room in either pane is marked *(no room)* in this menu.
 - **View editor**: a terminal command or an application, or none.
-- **Empty Trash…** and **Edit keys** (opens the keys file; saving applies it).
+- **Empty Trash…** and **Edit keys** (opens the keys file; saving applies it). The file, `keys.ini`, lists every
+  action with its default keys commented out: remove the `#` in front of a line and edit its keys to change that
+  action. Actions left commented follow mpp's defaults, also when a new version changes them.
 
 ## Changing keys
 

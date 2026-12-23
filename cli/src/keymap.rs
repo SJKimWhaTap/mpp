@@ -18,7 +18,7 @@
 //!
 //! One table (`ACTIONS`) is the single source for key handling, the help
 //! screen, the bottom bar and the keys file template. The user's file
-//! (`~/Library/Application Support/mpp/keys`) holds lines like
+//! (`~/Library/Application Support/mpp/keys.ini`) holds lines like
 //!
 //! ```text
 //! copy = c, f5
@@ -363,7 +363,18 @@ fn parse_list(s: &str) -> Result<Vec<Chord>, String> {
 
 /// The keys file next to the settings.
 pub fn path() -> Option<PathBuf> {
-    crate::session::support_dir().map(|d| d.join("keys"))
+    crate::session::support_dir().map(|d| path_in(&d))
+}
+
+/// `keys.ini`: the extension lets editors (vim, VS Code, ...) color it.
+/// A `keys` file from before 0.1.9 is renamed to it.
+fn path_in(dir: &Path) -> PathBuf {
+    let file = dir.join("keys.ini");
+    let old = dir.join("keys");
+    if !file.exists() && old.is_file() {
+        let _ = std::fs::rename(&old, &file);
+    }
+    file
 }
 
 pub struct Keymap {
@@ -530,8 +541,9 @@ impl Keymap {
     }
 }
 
-/// The keys file as mpp writes it the first time: every action with its
-/// default keys, and how to write keys.
+/// The keys file as mpp writes it the first time: how to write keys, and
+/// every action with its default keys commented out, so a new version's
+/// defaults still apply to the actions the user has not changed.
 pub fn template() -> String {
     let mut s = String::from(
         "# mpp keys\n\
@@ -542,7 +554,9 @@ pub fn template() -> String {
          # keys: a-z 0-9 symbols (? . / -) f1-f20 up down left right enter tab esc space\n\
          #       backspace delete insert home end pgup pgdn comma\n\
          #\n\
-         # Only actions written here change; the rest keep their defaults. Applied on save.\n\
+         # Every action is listed below with its default keys, commented out. To change one,\n\
+         # remove the # in front of its line and edit the keys. Actions left commented follow\n\
+         # mpp's defaults, also when a new version changes them. Applied on save.\n\
          #\n\
          # cmd- keys: most terminals keep ⌘C/⌘A for themselves. ⌘V always works (it arrives as\n\
          #   a paste). For others, the terminal must send ⌘ with the kitty keyboard protocol\n\
@@ -552,7 +566,7 @@ pub fn template() -> String {
          # Keys also work with the Korean input source on (ㅡ = m).\n\n",
     );
     for d in ACTIONS {
-        s += &format!("# {}\n{} = {}\n", d.en, d.name, d.defaults);
+        s += &format!("# {}\n# {} = {}\n", d.en, d.name, d.defaults);
     }
     s
 }
@@ -678,6 +692,35 @@ mod tests {
         assert_eq!(p("comma").key, KeyName::Char(','));
         assert!(Chord::parse("f99").is_err());
         assert!(Chord::parse("hyper-x").is_err());
+    }
+
+    #[test]
+    fn keys_file_is_ini_and_an_old_one_is_renamed() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(path_in(t.path()), t.path().join("keys.ini"));
+        std::fs::write(t.path().join("keys"), "quit = x\n").unwrap();
+        let p = path_in(t.path());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "quit = x\n");
+        assert!(!t.path().join("keys").exists());
+        // Both there: the new one wins, the old one is left alone.
+        std::fs::write(t.path().join("keys"), "old").unwrap();
+        assert_eq!(std::fs::read_to_string(path_in(t.path())).unwrap(), "quit = x\n");
+        assert!(t.path().join("keys").exists());
+    }
+
+    #[test]
+    fn template_binds_nothing_and_a_line_uncommented_changes_one_action() {
+        let t = template();
+        assert!(t.lines().all(|l| l.is_empty() || l.starts_with('#')), "only comments");
+        assert!(t.contains(&format!("\n# trash = {TRASH_KEYS}\n")), "defaults shown");
+        // The user uncomments one line and edits it.
+        let edited = t.replace(&format!("# trash = {TRASH_KEYS}"), "trash = f8");
+        let (km, w) = Keymap::from_text(&edited);
+        assert!(w.is_empty(), "{w:?}");
+        for d in ACTIONS {
+            let want = if d.name == "trash" { Chord::parse("f8").unwrap().label() } else { Keymap::default().labels(d.action) };
+            assert_eq!(km.labels(d.action), want, "{}", d.name);
+        }
     }
 
     #[test]
