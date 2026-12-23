@@ -121,6 +121,7 @@ language's style. Choose another in settings; it is remembered.
 | Open with another app, and make it the default | `o`, pick the app, answer "Always open … files with it?" (macOS, Linux) |
 | Copy the full path of a file | `y`, or click the path bar at the top and copy |
 | Jump to a folder by path | `g` (or click the path bar), type or paste, `Enter` |
+| Choose what the bottom bar shows | `s` → Edit keys, uncomment the `bar = ...` line at the end and list actions, e.g. `bar = view, copy, move, chmod, trash, find, quit` |
 | Use a Ctrl/⌘ key you like | `s` → **Edit keys…**, change the line, save |
 
 More in the [usage guide](docs/USAGE.md), including the mouse, the input line and the FAQ.

@@ -107,19 +107,12 @@ pub enum Dialog {
     Menu { title: String, items: Vec<MenuItem>, sel: usize, at: Option<(u16, u16)> },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BarAction {
-    Cmd(Command),
-    Settings,
-    Quit,
-}
-
 /// Where things were drawn last frame (for the mouse).
 #[derive(Default, Debug)]
 struct Hits {
     header: [Rect; 2],
     list: [Rect; 2],
-    bar: Vec<(Rect, BarAction)>,
+    bar: Vec<(Rect, Action)>,
     dialog: Rect,
     /// Buttons or menu items, with their index.
     choices: Vec<(Rect, usize)>,
@@ -838,16 +831,23 @@ impl App {
         } else if self.st.input.is_some() {
             self.input_key(ev);
         } else {
-            match self.keymap.list_action(&ev) {
-                Some(Action::Cmd(c)) => self.run(c),
-                Some(Action::Quit) => self.quit = true,
-                Some(Action::Settings) => self.settings_menu(),
-                Some(Action::EmptyTrash) => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
-                Some(Action::Run) => self.run_cursor(),
-                Some(Action::Home) => self.go_home(),
-                Some(Action::Edit) => self.edit_cursor(),
-                Some(Action::Input(_)) | None => {}
+            if let Some(a) = self.keymap.list_action(&ev) {
+                self.do_action(a);
             }
+        }
+    }
+
+    /// A list action, from its key or from the bottom bar.
+    fn do_action(&mut self, a: Action) {
+        match a {
+            Action::Cmd(c) => self.run(c),
+            Action::Quit => self.quit = true,
+            Action::Settings => self.settings_menu(),
+            Action::EmptyTrash => self.dialog = Some(Dialog::EmptyTrash { sel: 1 }),
+            Action::Run => self.run_cursor(),
+            Action::Home => self.go_home(),
+            Action::Edit => self.edit_cursor(),
+            Action::Input(_) => {}
         }
     }
 
@@ -1085,11 +1085,7 @@ impl App {
         }
         if down(MouseButton::Left) {
             if let Some(action) = self.hits.bar.iter().find(|(r, _)| contains(*r, x, y)).map(|(_, a)| *a) {
-                match action {
-                    BarAction::Cmd(c) => self.run(c),
-                    BarAction::Settings => self.settings_menu(),
-                    BarAction::Quit => self.quit = true,
-                }
+                self.do_action(action);
                 return;
             }
         }
@@ -1457,29 +1453,17 @@ impl App {
         self.input.len()
     }
 
-    /// Bottom bar: (key label from the keymap, text, action). Actions
-    /// without a key are left out.
-    fn bar_items(&self) -> Vec<(String, &'static str, BarAction)> {
-        use BarAction::Cmd as B;
-        use Command as K;
-        let items = [
-            (Action::Cmd(K::Parent), tr("상위", "Up", "上へ", "上级"), B(K::Parent)),
-            (Action::Cmd(K::EnterDir), tr("하위", "Into", "下へ", "进入"), B(K::EnterDir)),
-            (Action::Cmd(K::ToggleCheck), tr("체크", "Check", "チェック", "勾选"), B(K::ToggleCheck)),
-            (Action::Cmd(K::Preview), tr("보기", "View", "表示", "查看"), B(K::Preview)),
-            (Action::Cmd(K::Copy), tr("복사", "Copy", "コピー", "复制"), B(K::Copy)),
-            (Action::Cmd(K::Move), tr("이동", "Move", "移動", "移动"), B(K::Move)),
-            (Action::Cmd(K::Rename), tr("이름", "Rename", "名前", "改名"), B(K::Rename)),
-            (Action::Cmd(K::NewFolder), tr("새폴더", "MkDir", "新規", "新建"), B(K::NewFolder)),
-            (Action::Cmd(K::Trash), tr("휴지통", "Trash", "ゴミ箱", "回收站"), B(K::Trash)),
-            (Action::Cmd(K::Undo), tr("되돌리기", "Undo", "戻す", "撤销"), B(K::Undo)),
-            (Action::Cmd(K::StartFilter), tr("필터", "Filter", "絞込", "筛选"), B(K::StartFilter)),
-            (Action::Cmd(K::Find), tr("찾기", "Find", "検索", "查找"), B(K::Find)),
-            (Action::Settings, tr("설정", "Setup", "設定", "设置"), BarAction::Settings),
-            (Action::Cmd(K::Help), tr("도움말", "Help", "ヘルプ", "帮助"), B(K::Help)),
-            (Action::Quit, tr("종료", "Quit", "終了", "退出"), BarAction::Quit),
-        ];
-        items.into_iter().filter_map(|(a, text, b)| Some((Some(self.keymap.label(a)).filter(|l| !l.is_empty())?, text, b))).collect()
+    /// Bottom bar: (key label from the keymap, text, action), in the order
+    /// of the keys file's `bar` line. Actions without a key are left out.
+    fn bar_items(&self) -> Vec<(String, &'static str, Action)> {
+        self.keymap
+            .bar()
+            .iter()
+            .filter_map(|&a| {
+                let key = self.keymap.label(a);
+                (!key.is_empty()).then_some((key, crate::keymap::short(a)?, a))
+            })
+            .collect()
     }
 
     fn draw_bar(&mut self, f: &mut Frame, area: Rect) {
@@ -2591,17 +2575,31 @@ mod tests {
     }
 
     #[test]
+    fn the_bar_follows_the_keys_file() {
+        crate::i18n::set_lang(crate::i18n::Lang::En);
+        let (_t, mut a) = app();
+        a.keymap = crate::keymap::Keymap::from_text("bar = chmod, wide_pane, quit\nwide_pane =\n").0;
+        let s = render_at(&mut a, 100, 10);
+        let last = s.lines().last().unwrap().to_string();
+        // wide_pane has no key left, so it is not shown.
+        assert!(last.starts_with("PPerm QQuit"), "{last:?}");
+        let r = a.hits.bar.iter().find(|(_, x)| *x == Action::Cmd(Command::Chmod)).map(|(r, _)| *r).unwrap();
+        click(&mut a, r.x, r.y, KeyModifiers::NONE, MouseButton::Left);
+        assert!(matches!(a.st.input, Some(crate::state::InputKind::Chmod { .. })), "a click runs the action");
+    }
+
+    #[test]
     fn clicking_the_bar_runs_commands() {
         let (_t, mut a) = app();
         render(&mut a);
-        let at = |a: &App, act: BarAction| a.hits.bar.iter().find(|(_, x)| *x == act).map(|(r, _)| *r).unwrap();
-        let r = at(&a, BarAction::Cmd(Command::EnterDir));
+        let at = |a: &App, act: Action| a.hits.bar.iter().find(|(_, x)| *x == act).map(|(r, _)| *r).unwrap();
+        let r = at(&a, Action::Cmd(Command::EnterDir));
         click(&mut a, r.x, r.y, KeyModifiers::NONE, MouseButton::Left);
         assert!(a.st.pane().dir().ends_with("이전 자료"));
-        let r = at(&a, BarAction::Cmd(Command::Parent));
+        let r = at(&a, Action::Cmd(Command::Parent));
         click(&mut a, r.x + 1, r.y, KeyModifiers::NONE, MouseButton::Left);
         assert!(a.st.pane().dir().ends_with("다운로드"));
-        let r = at(&a, BarAction::Quit);
+        let r = at(&a, Action::Quit);
         click(&mut a, r.x, r.y, KeyModifiers::NONE, MouseButton::Left);
         assert!(a.quit);
     }

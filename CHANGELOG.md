@@ -5,6 +5,12 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-22
+
+### Added
+- The bottom bar can be chosen: a `bar = view, copy, chmod, ...` line in `keys.ini` lists its actions in order. Every
+  action (other than the input line ones) has a short name for it, and a click on the bar runs any of them.
+
 ## [0.1.9] - 2026-12-22
 
 ### Changed

@@ -110,6 +110,74 @@ use Command as K;
 const TRASH_KEYS: &str = if cfg!(windows) { "delete, backspace, d, f8" } else { "backspace, d, alt-backspace, cmd-backspace, delete, f8" };
 const EMPTY_TRASH_KEYS: &str = if cfg!(windows) { "shift-delete, shift-backspace" } else { "shift-backspace, alt-shift-backspace, cmd-shift-backspace, shift-delete" };
 
+/// The bottom bar unless the keys file has a `bar = ...` line.
+pub const BAR_DEFAULT: &str = "parent, enter_dir, toggle_check, view, copy, move, rename, new_folder, trash, undo, filter, find, settings, help, quit";
+
+/// Short labels for the bottom bar (ko, en, ja, zh), by action name. Every
+/// list action has one; input-line actions cannot go in the bar.
+const SHORT: &[(&str, &str, &str, &str, &str)] = &[
+    ("cursor_up", "위로", "CurUp", "上", "上移"),
+    ("cursor_down", "아래로", "CurDn", "下", "下移"),
+    ("cursor_up_fast", "5줄위", "Up5", "5行上", "上5行"),
+    ("cursor_down_fast", "5줄아래", "Down5", "5行下", "下5行"),
+    ("page_up", "앞쪽", "PgUp", "前頁", "上页"),
+    ("page_down", "뒤쪽", "PgDn", "次頁", "下页"),
+    ("cursor_home", "맨위", "Top", "先頭", "顶部"),
+    ("cursor_end", "맨아래", "Bottom", "末尾", "底部"),
+    ("parent", "상위", "Up", "上へ", "上级"),
+    ("enter_dir", "하위", "Into", "下へ", "进入"),
+    ("open", "열기", "Open", "開く", "打开"),
+    ("open_with", "다른앱", "OpenWith", "アプリ", "打开方式"),
+    ("view", "보기", "View", "表示", "查看"),
+    ("switch_pane", "패널", "Pane", "切替", "切换"),
+    ("one_pane", "한패널", "Single", "1画面", "单窗"),
+    ("two_panes", "반반", "Halves", "半分", "均分"),
+    ("wide_pane", "넓게", "Wide", "広く", "加宽"),
+    ("toggle_check", "체크", "Check", "チェック", "勾选"),
+    ("check_all", "전체", "All", "全選択", "全选"),
+    ("escape", "해제", "Release", "解除", "取消"),
+    ("filter", "필터", "Filter", "絞込", "筛选"),
+    ("find", "찾기", "Find", "検索", "查找"),
+    ("go_to_path", "경로", "Path", "パス", "路径"),
+    ("copy", "복사", "Copy", "コピー", "复制"),
+    ("move", "이동", "Move", "移動", "移动"),
+    ("rename", "이름", "Rename", "名前", "改名"),
+    ("chmod", "권한", "Perm", "権限", "权限"),
+    ("new_folder", "새폴더", "MkDir", "新規", "新建"),
+    ("trash", "휴지통", "Trash", "ゴミ箱", "回收站"),
+    ("undo", "되돌리기", "Undo", "戻す", "撤销"),
+    ("edit", "편집", "Edit", "編集", "编辑"),
+    ("home", "홈", "Home", "ホーム", "主目录"),
+    ("run", "실행", "Run", "実行", "运行"),
+    ("empty_trash", "비우기", "Empty", "空にする", "清空"),
+    ("hidden", "숨김", "Hidden", "隠し", "隐藏"),
+    ("refresh", "새로고침", "Refresh", "更新", "刷新"),
+    ("copy_path", "경로복사", "CopyPath", "パスコピー", "复制路径"),
+    ("help", "도움말", "Help", "ヘルプ", "帮助"),
+    ("settings", "설정", "Setup", "設定", "设置"),
+    ("quit", "종료", "Quit", "終了", "退出"),
+];
+
+/// The bar label of an action in the current language.
+pub fn short(a: Action) -> Option<&'static str> {
+    let name = ACTIONS.iter().find(|d| d.action == a)?.name;
+    SHORT.iter().find(|s| s.0 == name).map(|s| crate::i18n::tr(s.1, s.2, s.3, s.4))
+}
+
+/// `bar = a, b, ...`: actions by name. Unknown names and input-line
+/// actions are reported.
+fn parse_bar(value: &str) -> Result<Vec<Action>, String> {
+    let mut out = Vec::new();
+    for name in value.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        match ACTIONS.iter().find(|d| d.name == name) {
+            Some(d) if !d.action.is_input() => out.push(d.action),
+            Some(_) => return Err(trf!("입력줄 동작은 넣을 수 없습니다: ‘{name}’", "input-line actions cannot go in the bar: ‘{name}’", "入力行の動作は入れられません: 「{name}」", "输入行动作不能放入：“{name}”")),
+            None => return Err(trf!("알 수 없는 동작 ‘{name}’", "unknown action ‘{name}’", "不明な動作「{name}」", "未知动作“{name}”")),
+        }
+    }
+    Ok(out)
+}
+
 /// Every action, in help order. `defaults` uses the keys file syntax.
 pub const ACTIONS: &[ActionDef] = &[
     def("cursor_up", C(K::CursorUp), "커서 위", "cursor up", "カーソル上", "光标上移", "up"),
@@ -382,6 +450,8 @@ pub struct Keymap {
     keys: HashMap<Action, Vec<Chord>>,
     list: HashMap<Chord, Action>,
     input: HashMap<Chord, Action>,
+    /// The bottom bar, in order.
+    bar: Vec<Action>,
     /// Where it was read from, and when that file last changed.
     file: Option<(PathBuf, Option<SystemTime>)>,
 }
@@ -402,6 +472,7 @@ impl Keymap {
         }
         let mut warnings = Vec::new();
         let mut overridden: Vec<Action> = Vec::new();
+        let mut bar = None;
         for (i, raw) in text.lines().enumerate() {
             let line = raw.split('#').next().unwrap_or("").trim();
             // '#' itself as a key: allow "x = #" by only cutting " #" comments.
@@ -414,6 +485,13 @@ impl Keymap {
                 continue;
             };
             let name = name.trim();
+            if name == "bar" {
+                match parse_bar(value) {
+                    Ok(b) => bar = Some(b),
+                    Err(e) => warnings.push(trf!("줄 {}: bar: {e}", "line {}: bar: {e}", "{} 行目: bar: {e}", "第 {} 行：bar：{e}", i + 1)),
+                }
+                continue;
+            }
             let Some(d) = ACTIONS.iter().find(|d| d.name == name) else {
                 warnings.push(trf!("줄 {}: 알 수 없는 동작 ‘{name}’", "line {}: unknown action ‘{name}’", "{} 行目: 不明な動作「{name}」", "第 {} 行：未知动作“{name}”", i + 1));
                 continue;
@@ -456,7 +534,8 @@ impl Keymap {
             let map = if a.is_input() { &input } else { &list };
             ks.retain(|c| map.get(c) == Some(a));
         }
-        (Keymap { keys, list, input, file: None }, warnings)
+        let bar = bar.unwrap_or_else(|| parse_bar(BAR_DEFAULT).expect("default bar parses"));
+        (Keymap { keys, list, input, bar, file: None }, warnings)
     }
 
     /// Read the user's keys file (missing file: defaults).
@@ -521,6 +600,11 @@ impl Keymap {
         self.keys.get(&a).map(|k| k.iter().map(Chord::label).collect::<Vec<_>>().join(" ")).unwrap_or_default()
     }
 
+    /// The bottom bar's actions, in order.
+    pub fn bar(&self) -> &[Action] {
+        &self.bar
+    }
+
     /// The keys part of the help screen.
     pub fn help(&self) -> String {
         let pad = |s: &str, w: usize| format!("{s}{}", " ".repeat(w.saturating_sub(s.width())));
@@ -568,6 +652,9 @@ pub fn template() -> String {
     for d in ACTIONS {
         s += &format!("# {}\n# {} = {}\n", d.en, d.name, d.defaults);
     }
+    s += "\n# bottom bar: the actions shown on the last line, in order (action names as above;\n\
+          # input.* cannot go there). Those that do not fit the width are left out.\n";
+    s += &format!("# bar = {BAR_DEFAULT}\n");
     s
 }
 
@@ -720,6 +807,25 @@ mod tests {
         for d in ACTIONS {
             let want = if d.name == "trash" { Chord::parse("f8").unwrap().label() } else { Keymap::default().labels(d.action) };
             assert_eq!(km.labels(d.action), want, "{}", d.name);
+        }
+    }
+
+    #[test]
+    fn bar_line_picks_the_bottom_bar() {
+        assert_eq!(Keymap::default().bar().len(), 15);
+        let (km, w) = Keymap::from_text("bar = view, chmod, wide_pane, quit\n");
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(km.bar(), [Action::Cmd(Command::Preview), Action::Cmd(Command::Chmod), Action::Cmd(Command::WidePane), Action::Quit]);
+        let (km, w) = Keymap::from_text("bar =\n");
+        assert!(w.is_empty() && km.bar().is_empty(), "an empty bar is allowed");
+        for bad in ["bar = view, nope", "bar = input.copy"] {
+            let (km, w) = Keymap::from_text(bad);
+            assert_eq!(w.len(), 1, "{bad}");
+            assert_eq!(km.bar().len(), 15, "a bad line keeps the default bar");
+        }
+        // Every list action has a bar label; input actions do not.
+        for d in ACTIONS {
+            assert_eq!(short(d.action).is_some(), !d.action.is_input(), "{}", d.name);
         }
     }
 
