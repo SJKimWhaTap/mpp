@@ -164,12 +164,23 @@ pub fn short(a: Action) -> Option<&'static str> {
     SHORT.iter().find(|s| s.0 == name).map(|s| crate::i18n::tr(s.1, s.2, s.3, s.4))
 }
 
-/// `bar = a, b, ...`: actions by name. Unknown names and input-line
-/// actions are reported.
+/// The action a bar name stands for: the name the bar shows, in any of
+/// mpp's languages (case ignored), or the action's name in this file.
+fn bar_action(name: &str) -> Option<&'static ActionDef> {
+    let lower = name.to_lowercase();
+    let action_name = SHORT
+        .iter()
+        .find(|s| [s.1, s.2, s.3, s.4].iter().any(|n| n.to_lowercase() == lower))
+        .map(|s| s.0)
+        .unwrap_or(name);
+    ACTIONS.iter().find(|d| d.name == action_name)
+}
+
+/// `bar = a, b, ...`. Unknown names and input-line actions are reported.
 fn parse_bar(value: &str) -> Result<Vec<Action>, String> {
     let mut out = Vec::new();
     for name in value.split(',').map(str::trim).filter(|n| !n.is_empty()) {
-        match ACTIONS.iter().find(|d| d.name == name) {
+        match bar_action(name) {
             Some(d) if !d.action.is_input() => out.push(d.action),
             Some(_) => return Err(trf!("입력줄 동작은 넣을 수 없습니다: ‘{name}’", "input-line actions cannot go in the bar: ‘{name}’", "入力行の動作は入れられません: 「{name}」", "输入行动作不能放入：“{name}”")),
             None => return Err(trf!("알 수 없는 동작 ‘{name}’", "unknown action ‘{name}’", "不明な動作「{name}」", "未知动作“{name}”")),
@@ -615,7 +626,7 @@ impl Keymap {
             for d in ACTIONS.iter().filter(|d| d.action.is_input() == input) {
                 let keys = self.labels(d.action);
                 let keys = if keys.is_empty() { tr("(없음)", "(none)", "(なし)", "（无）").to_string() } else { keys };
-                *out += &format!("  {} {}\n", pad(&keys, 26), tr(d.ko, d.en, d.ja, d.zh));
+                *out += &format!("  {} {}  [{}]\n", pad(&keys, 26), tr(d.ko, d.en, d.ja, d.zh), d.name);
             }
         };
         section(tr("키보드", "Keyboard", "キーボード", "键盘"), false, &mut out);
@@ -625,35 +636,38 @@ impl Keymap {
     }
 }
 
-/// The keys file as mpp writes it the first time: how to write keys, and
-/// every action with its default keys commented out, so a new version's
-/// defaults still apply to the actions the user has not changed.
+/// The keys file as mpp writes it the first time. `##` lines explain;
+/// `#` lines are settings left off: every action with its default keys
+/// (and its name on the bottom bar), so a new version's defaults still apply
+/// to the actions the user has not changed. One blank line between actions.
 pub fn template() -> String {
     let mut s = String::from(
-        "# mpp keys\n\
-         #\n\
-         # format: action = key, key, ...   (an empty right side unbinds the action)\n\
-         #\n\
-         # modifiers: ctrl-  alt- (opt-)  shift-  cmd-     e.g. ctrl-c, cmd-v, shift-up, ctrl-shift-f\n\
-         # keys: a-z 0-9 symbols (? . / -) f1-f20 up down left right enter tab esc space\n\
-         #       backspace delete insert home end pgup pgdn comma\n\
-         #\n\
-         # Every action is listed below with its default keys, commented out. To change one,\n\
-         # remove the # in front of its line and edit the keys. Actions left commented follow\n\
-         # mpp's defaults, also when a new version changes them. Applied on save.\n\
-         #\n\
-         # cmd- keys: most terminals keep ⌘C/⌘A for themselves. ⌘V always works (it arrives as\n\
-         #   a paste). For others, the terminal must send ⌘ with the kitty keyboard protocol\n\
-         #   (kitty, Ghostty, WezTerm...; unbind the key in the terminal first).\n\
-         #   Terminal.app does not pass ⌘ keys.\n\
-         #\n\
-         # Keys also work with the Korean input source on (ㅡ = m).\n\n",
+        "## mpp keys\n\
+         ##\n\
+         ## Lines starting with ## explain. Lines starting with one # are settings left off:\n\
+         ## every action is listed with its default keys that way. To change one, remove the #\n\
+         ## in front of its line and edit the keys. Actions left off follow mpp's defaults, also\n\
+         ## when a new version changes them. Applied on save.\n\
+         ##\n\
+         ## format: action = key, key, ...   (an empty right side unbinds the action)\n\
+         ## modifiers: ctrl-  alt- (opt-)  shift-  cmd-     e.g. ctrl-c, cmd-v, shift-up, ctrl-shift-f\n\
+         ## keys: a-z 0-9 symbols (? . / -) f1-f20 up down left right enter tab esc space\n\
+         ##       backspace delete insert home end pgup pgdn comma\n\
+         ## [bar: Copy] is the action's name on the bottom bar (search for what you see there).\n\
+         ##\n\
+         ## cmd- keys: most terminals keep ⌘C/⌘A for themselves. ⌘V always works (it arrives as\n\
+         ##   a paste). For others, the terminal must send ⌘ with the kitty keyboard protocol\n\
+         ##   (kitty, Ghostty, WezTerm...; unbind the key in the terminal first).\n\
+         ##   Terminal.app does not pass ⌘ keys.\n\
+         ##\n\
+         ## Keys also work with the Korean input source on (ㅡ = m).\n",
     );
     for d in ACTIONS {
-        s += &format!("# {}\n# {} = {}\n", d.en, d.name, d.defaults);
+        let bar = SHORT.iter().find(|x| x.0 == d.name).map(|x| format!("  [bar: {}]", x.2)).unwrap_or_default();
+        s += &format!("\n## {}{bar}\n# {} = {}\n", d.en, d.name, d.defaults);
     }
-    s += "\n# bottom bar: the actions shown on the last line, in order (action names as above;\n\
-          # input.* cannot go there). Those that do not fit the width are left out.\n";
+    s += "\n## bottom bar: the actions on the last line, in order, by the names above (the names the\n\
+          ## bar shows, like Copy or Perm, work too). Those that do not fit the width are left out.\n";
     s += &format!("# bar = {BAR_DEFAULT}\n");
     s
 }
@@ -816,6 +830,27 @@ mod tests {
         let (km, w) = Keymap::from_text("bar = view, chmod, wide_pane, quit\n");
         assert!(w.is_empty(), "{w:?}");
         assert_eq!(km.bar(), [Action::Cmd(Command::Preview), Action::Cmd(Command::Chmod), Action::Cmd(Command::WidePane), Action::Quit]);
+        // The names the bar shows, in any language and any case, mean the same.
+        let want = Keymap::from_text("bar = parent, enter_dir, settings\n").0.bar().to_vec();
+        for line in ["bar = Up, Into, Setup", "bar = up, INTO, setup", "bar = 상위, 하위, 설정", "bar = 上へ, 下へ, 設定", "bar = 上级, 进入, 设置"] {
+            let (km, w) = Keymap::from_text(line);
+            assert!(w.is_empty(), "{line}: {w:?}");
+            assert_eq!(km.bar(), want, "{line}");
+        }
+        // No bar name stands for two actions, in any language.
+        let mut seen = std::collections::HashMap::new();
+        for s in SHORT {
+            for n in [s.1, s.2, s.3, s.4] {
+                let prev = seen.insert(n.to_lowercase(), s.0);
+                assert!(prev.is_none() || prev == Some(s.0), "{n}: {prev:?} and {}", s.0);
+            }
+        }
+        // The template pairs each action with its bar name, one blank line apart.
+        let t = template();
+        assert!(t.contains("\n\n## copy to the other pane  [bar: Copy]\n# copy = c, f5\n\n"), "{t}");
+        assert!(t.contains("[bar: Perm]\n# chmod = p\n"));
+        assert!(t.lines().all(|l| l.is_empty() || l.starts_with("## ") || l == "##" || l.starts_with("# ")), "## explains, # is a setting");
+        assert!(t.lines().filter(|l| l.starts_with("# ")).all(|l| l[2..].contains(" =") || l[2..].ends_with('=')), "every # line is a setting");
         let (km, w) = Keymap::from_text("bar =\n");
         assert!(w.is_empty() && km.bar().is_empty(), "an empty bar is allowed");
         for bad in ["bar = view, nope", "bar = input.copy"] {

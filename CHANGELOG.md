@@ -5,6 +5,14 @@ The section for a version becomes the text of its GitHub release.
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-22
+
+### Changed
+- A new keys file is easier to read: `##` lines explain, `#` lines are settings left off, one blank line between
+  actions, and each action shows its name on the bottom bar (`## copy to the other pane  [bar: Copy]`). The help
+  screen shows each action's name in the file.
+- The `bar` line also takes the names the bar shows (`Perm`, and in Korean, Japanese and Chinese).
+
 ## [0.1.10] - 2026-12-22
 
 ### Added

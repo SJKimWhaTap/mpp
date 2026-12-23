@@ -174,9 +174,13 @@ or a GUI app. `Space` then opens text there.
 - **Empty Trash…** and **Edit keys** (opens the keys file; saving applies it). The file, `keys.ini`, lists every
   action with its default keys commented out: remove the `#` in front of a line and edit its keys to change that
   action. Actions left commented follow mpp's defaults, also when a new version changes them.
+- In the file, `##` lines explain and `#` lines are settings left off; each action is one block with its name on the
+  bottom bar, e.g. `## copy to the other pane  [bar: Copy]` above `# copy = c, f5`. Search for what the bar shows
+  to find an action.
 - The bottom bar is the `bar` line at the end of the same file: action names in order, for example
-  `bar = view, copy, move, chmod, trash, find, wide_pane, quit`. Each shows its first key and a short name; actions
-  without a key and those past the screen width are left out, and a click runs the action.
+  `bar = view, copy, move, chmod, trash, find, wide_pane, quit`. The names the bar shows work too (`Perm`, and in
+  the language mpp is set to: `권한`, `権限`, `权限`). Actions without a key and those past the screen width are left
+  out, and a click runs the action.
 
 ## Changing keys
 
