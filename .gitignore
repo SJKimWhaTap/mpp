@@ -2,6 +2,8 @@
 .DS_Store
 /dist
 
-# Product plan: kept locally, not published
-docs/PRD.md
-docs/PRD-v0.9-ko.md
+# Planning files: kept locally, not published
+/planning/
+
+# Claude session state
+/.omc/
